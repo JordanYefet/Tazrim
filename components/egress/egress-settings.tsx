@@ -17,6 +17,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Disclosure, CopyLine, OldUpdaterNote, SectionHeading, sectionClass } from '@/components/install/guide'
 import { SwitchButton } from '@/components/install/container-settings'
 import { INSTALL_MESSAGES } from '@/lib/install/messages'
+import { browserNoiseLine, splitBrowserNoise } from '@/lib/egress/browser-noise'
 import { PROVIDERS, providerLabel, type ProviderEntry } from '@/lib/egress/allowlist'
 import type { Approver, ChangeAction, ChangeRequest, EgressView } from '@/lib/egress/types'
 import { call, fetchSignin, fetchView, sleep, type Approved, type SigninChoices } from './api'
@@ -311,7 +312,7 @@ export function EgressSettings({ initial }: { initial: EgressView }) {
             <p className="min-h-11 text-sm text-muted-foreground">לא נחסם שום דבר לאחרונה.</p>
           ) : (
             <ul className="max-h-80 divide-y overflow-y-auto rounded-xl border">
-              {view.blocked.map((b, i) => (
+              {splitBrowserNoise(view.blocked, b => b.host).page.map((b, i) => (
                 <li key={`${b.at}-${b.host}-${i}`} className="flex min-h-14 items-center gap-3 px-3 py-1.5 text-sm">
                   <span className="min-w-0 flex-1 space-y-0.5">
                     <Host className="block text-right">{b.host}</Host>
@@ -337,6 +338,12 @@ export function EgressSettings({ initial }: { initial: EgressView }) {
                   )}
                 </li>
               ))}
+              {/* Chrome's own requests (ENG-143): one dimmed line at the end, nothing to approve */}
+              {splitBrowserNoise(view.blocked, b => b.host).browser.length > 0 && (
+                <li className="flex min-h-11 items-center px-3 py-1.5 text-xs text-muted-foreground opacity-70">
+                  {browserNoiseLine(splitBrowserNoise(view.blocked, b => b.host).browser.length)}
+                </li>
+              )}
             </ul>
           )}
           <Disclosure label="להוסיף אתר ידנית, מהמחשב">
