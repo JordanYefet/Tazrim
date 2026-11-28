@@ -113,6 +113,10 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
     ...(readOnly
       ? []
       : [{ href: '/settings/network', icon: 'network' as const, title: 'טלפונים ורשת', summary: 'הכתובת לפתיחה מהטלפון עם קוד QR, חיבור מוצפן, והפורטים.' }]),
+    // Backup and restore (ENG-95); never in the read-only demo
+    ...(readOnly
+      ? []
+      : [{ href: '/settings/backup', icon: 'backup' as const, title: 'גיבוי ושחזור', summary: 'הורדת גיבוי של כל הנתונים, ושחזור מגיבוי. עותקים אוטומטיים לפני עדכונים.' }]),
     // Network isolation (ENG-133): the app reaches only bank and card sites; never in the read-only demo
     ...(readOnly
       ? []
