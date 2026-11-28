@@ -89,11 +89,15 @@ export function providerProxyArgs(value: string | undefined, companyId: string):
  * that no login needs, all refused. The library's launcher (puppeteer) already passes
  * --disable-background-networking, --disable-sync, --disable-client-side-phishing-detection and
  * --disable-features=Translate,MediaRouter,OptimizationHints; these are the ones it leaves on.
- * (puppeteer merges every --disable-features it is given into one list.) Nothing without a proxy.
+ * Puppeteer 24 (ChromeLauncher.defaultArgs) reads every --disable-features in the given args, removes them,
+ * and merges their features into its own single list, so ours add to its defaults instead of replacing them.
+ * Its --disable-background-networking does not cover Chrome's network time query (NetworkTimeServiceQuerying,
+ * clients2.google.com/time) so that feature is switched off here; --disable-component-update is passed on
+ * as given (puppeteer has no opinion on it). Only switches that change nothing a page sees. Nothing without a proxy.
  */
 export function quietBrowserArgs(proxy: string | undefined): string[] {
   if (!syncProxyArgs(proxy).length) return []
-  return ['--disable-component-update', '--no-pings', '--disable-domain-reliability', '--no-default-browser-check', '--disable-features=AutofillServerCommunication,OptimizationHints,MediaRouter,Translate']
+  return ['--disable-component-update', '--no-pings', '--disable-domain-reliability', '--no-default-browser-check', '--disable-features=AutofillServerCommunication,NetworkTimeServiceQuerying,OptimizationHints,MediaRouter,Translate']
 }
 
 const ERROR_CODES: Record<string, ScrapeErrorCode> = {

@@ -60,7 +60,7 @@ describe('quietBrowserArgs (ENG-142)', () => {
   it('turns off Chrome\'s own background traffic behind the proxy, and adds nothing without one', () => {
     const args = quietBrowserArgs('http://squid:3128')
     expect(args).toEqual(expect.arrayContaining(['--disable-component-update', '--no-pings', '--disable-domain-reliability']))
-    expect(args.join(' ')).toContain('--disable-features=AutofillServerCommunication,OptimizationHints,MediaRouter,Translate')
+    expect(args.join(' ')).toContain('--disable-features=AutofillServerCommunication,NetworkTimeServiceQuerying,OptimizationHints,MediaRouter,Translate')
     expect(quietBrowserArgs(undefined)).toEqual([])
     expect(quietBrowserArgs('nonsense')).toEqual([])
   })
