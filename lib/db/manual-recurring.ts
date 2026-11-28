@@ -3,6 +3,7 @@
  * pure (lib/insights/manual-recurring.ts); getRecurringSeries merges the result with
  * the detected series.
  */
+import { COUNTED_BANK_ROWS } from './bank-counts'
 import { prisma, type Db } from './client'
 import { accountWhere, type AccountFilter } from './accounts'
 import {
@@ -123,7 +124,7 @@ export function parseManualInput(
 async function accountTransactions(accountId: string, source: RecurringSource, db: Db = prisma): Promise<RecurringTransaction[]> {
   if (source === 'bank') {
     const rows = await db.bankTransaction.findMany({
-      where: { accountId, ignored: false },
+      where: { accountId, ...COUNTED_BANK_ROWS },
       select: { id: true, date: true, description: true, originalDescription: true, debit: true, accountId: true },
     })
     return rows.map(fromBankRow)

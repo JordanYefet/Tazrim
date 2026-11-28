@@ -1,4 +1,5 @@
 // lib/db/projection.ts
+import { COUNTED_BANK_ROWS } from './bank-counts'
 import { prisma } from './client'
 import { listAccounts } from './accounts'
 import { getRecurringSeries } from './recurring'
@@ -70,7 +71,7 @@ export async function getProjection(params: { accountId?: string; today?: Date }
 
   const [bankRows, cardRows, balanceRows, overview] = await Promise.all([
     prisma.bankTransaction.findMany({
-      where: { accountId: { in: scope }, ignored: false, date: { gte: windowStart } },
+      where: { accountId: { in: scope }, ...COUNTED_BANK_ROWS, date: { gte: windowStart } },
       select: { id: true, date: true, debit: true, credit: true, category: true, description: true, originalDescription: true },
     }),
     prisma.creditCardTransaction.findMany({

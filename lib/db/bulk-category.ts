@@ -75,7 +75,8 @@ export async function bulkTargetsFor(filters: SearchFilters): Promise<BulkSummar
   const [bankRows, cardRows] = await Promise.all([
     bank
       ? prisma.bankTransaction.findMany({
-          where: bank,
+          // A transfer takes no category (ENG-30)
+          where: { AND: [bank, { transfer: false }] },
           select: { id: true, description: true, originalDescription: true, debit: true, credit: true },
           take: MAX_BULK + 1,
         })

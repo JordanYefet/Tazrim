@@ -47,7 +47,8 @@ export interface BankDescription {
 export async function listBankDescriptions(direction: BankDirection): Promise<BankDescription[]> {
   const [rows, generic] = await Promise.all([
     prisma.bankTransaction.findMany({
-      where: direction === 'OUT' ? { debit: { gt: 0 } } : { credit: { gt: 0 } },
+      // Transfers between own accounts take no category (ENG-30)
+      where: { transfer: false, ...(direction === 'OUT' ? { debit: { gt: 0 } } : { credit: { gt: 0 } }) },
       select: { originalDescription: true, description: true, debit: true, account: { select: { provider: true } } },
     }),
     listGenericDescriptions(),

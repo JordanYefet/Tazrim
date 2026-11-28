@@ -56,7 +56,7 @@ async function getBankData(accountId: string, params: SearchParams & { year: str
   const chartFilter = { merchant: params.merchant, search: params.search }
 
   // Same query as /api/bank/transactions?accountId= (first page of 50 unless a month is selected)
-  const [txs, monthly, insights, [latest], trend, balancePoints, categories, genericDescriptions, cardAccounts] = await Promise.all([
+  const [txs, monthly, insights, [latest], trend, balancePoints, categories, genericDescriptions, cardAccounts, bankAccounts] = await Promise.all([
     getBankTransactions({
       accountId,
       year: Number(year),
@@ -93,6 +93,8 @@ async function getBankData(accountId: string, params: SearchParams & { year: str
     listGenericDescriptions(),
     // The cards a card-payment row links to (archived too: an old row keeps its card)
     listAccounts({ kind: 'CREDIT_CARD', includeArchived: true }),
+    // Where a transfer from this account can go (ENG-30)
+    listAccounts({ kind: 'BANK' }),
   ])
   const [expenseStats, incomeStats, expenseMonthly, incomeMonthly, expenseCategories, incomeCategories] = categories
 
@@ -112,6 +114,7 @@ async function getBankData(accountId: string, params: SearchParams & { year: str
     incomeCategories: asJson(incomeCategories),
     genericDescriptions,
     cards: badgeCards(cardAccounts),
+    transferTargets: bankAccounts.map(a => ({ id: a.id, name: a.displayName })),
   }
 }
 
@@ -151,6 +154,7 @@ export default async function BankAccountPage({
     incomeCategories,
     genericDescriptions,
     cards,
+    transferTargets,
   } = await getBankData(account.id, params)
 
   // The averages count finished months only: the month in progress would drag them down (ENG-107)
@@ -299,6 +303,7 @@ export default async function BankAccountPage({
           categoryColors={{ ...incomeColors, ...expenseColors }}
           genericDescriptions={genericDescriptions}
           cards={cards}
+          transferTargets={transferTargets}
           activeCategory={params.category}
           flowFilter={<FlowFilter key="flow" basePath={accountPath('BANK', account.id)} params={params} current={flow} />}
         />

@@ -583,7 +583,16 @@ function Results({ initial, queryString, terms, picker, cards, uncategorizedOnly
         // (ENG-71, expenses only); fixed slots keep the amounts aligned
         actions={r => (
           <span className="flex items-center gap-1">
-            {!r.ignored && !isCardPayment(r) && (
+            {/* A transfer between own accounts has no category: its label sits in the pill's place (ENG-30) */}
+            {r.transfer && (
+              <span
+                title={r.transferLabel}
+                className="inline-flex h-7 w-28 items-center rounded-full bg-muted/60 px-2.5 text-xs text-muted-foreground sm:w-40"
+              >
+                <bdi className="min-w-0 truncate">{r.transferLabel}</bdi>
+              </span>
+            )}
+            {!r.ignored && !r.transfer && !isCardPayment(r) && (
               <CategoryPill
                 name={known(r.category)}
                 color={known(r.category) ? picker.colors[r.category!] : undefined}
@@ -594,7 +603,7 @@ function Results({ initial, queryString, terms, picker, cards, uncategorizedOnly
             )}
             {/* A card payment has no category: in the pill's place, the card(s) it paid,
                 each opening that card's month (outside the row's link, never nested in it) */}
-            {!r.ignored && isCardPayment(r) && (
+            {!r.ignored && !r.transfer && isCardPayment(r) && (
               <span className="flex min-h-8 w-28 items-center sm:w-40">
                 <CardPaymentBadges
                   descriptions={[r.originalDescription, r.description]}
@@ -605,7 +614,7 @@ function Results({ initial, queryString, terms, picker, cards, uncategorizedOnly
               </span>
             )}
             <span className="flex h-8 w-7 items-center justify-center">
-              {r.amount > 0 && !r.ignored && <MarkRecurringButton source={r.source} transactionId={r.id} seriesName={r.recurringLabel} />}
+              {r.amount > 0 && !r.ignored && !r.transfer && <MarkRecurringButton source={r.source} transactionId={r.id} seriesName={r.recurringLabel} />}
             </span>
           </span>
         )}
@@ -641,7 +650,7 @@ const fromKey = (key: string) => {
 }
 
 /** A row can be ticked when its category pill shows: not hidden, not the bank's card payment */
-const selectable = (r: SearchResult) => !r.ignored && !isCardPayment(r)
+const selectable = (r: SearchResult) => !r.ignored && !r.transfer && !isCardPayment(r)
 
 /** The bulk window's heading: which kinds of rows are in the selection */
 function bulkContext(mix: { bank: boolean; card: boolean }, income: boolean) {

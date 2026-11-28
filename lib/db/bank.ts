@@ -1,9 +1,11 @@
 import { Prisma } from '@prisma/client'
 import { prisma, type Db } from './client'
 import type { ParsedBankTransaction } from '../parsers/types'
+import { COUNTED_BANK_ROWS } from './bank-counts'
 import { accountWhere, type AccountFilter } from './accounts'
 import { getAliasMap } from './aliases'
 import { nameMatch, type NameFilter } from './name-filter'
+import { getBankTransferRules, transferRuleFor } from './bank-transfers'
 import { getBankCategoryRules, ruleCategoryFor } from './bank-categories'
 import { bankRowCategory, type BankDirection } from '../insights/bank-categories'
 import { localDay } from '../upload/card-dedupe'
@@ -35,6 +37,7 @@ export async function upsertBankTransactions(
   const account = await db.account.findUniqueOrThrow({ where: { id: accountId } })
   const aliasMap = await getAliasMap(account.provider, db)
   const rules = await getBankCategoryRules(account.provider, db)
+  const transferRules = await getBankTransferRules(account.provider, db)
   const keywordRules = await loadKeywordRules(db)
   const generic = new Set(await listGenericDescriptions(db))
 
@@ -65,6 +68,8 @@ export async function upsertBankTransactions(
     }
 
     const description = aliasMap.get(tx.originalDescription) ?? tx.originalDescription
+    // A transfer rule (ENG-30): the row is a transfer, so it takes no category
+    const transfer = transferRuleFor(transferRules, { ...tx, description })
     await db.bankTransaction.create({
       data: {
         accountId,
@@ -72,11 +77,14 @@ export async function upsertBankTransactions(
         originalDescription: tx.originalDescription,
         description,
         // A category rule saved for this description and direction, else a contains-text rule's
-        category: resolveRuleCategory(
-          { source: 'bank', ...tx, description, generic: generic.has(tx.originalDescription) },
-          ruleCategoryFor(rules, { ...tx, description }),
-          keywordRules
-        ),
+        category: transfer
+          ? null
+          : resolveRuleCategory(
+              { source: 'bank', ...tx, description, generic: generic.has(tx.originalDescription) },
+              ruleCategoryFor(rules, { ...tx, description }),
+              keywordRules
+            ),
+        ...(transfer ? { transfer: true, transferAccountId: transfer.transferAccountId } : {}),
         debit: tx.debit,
         credit: tx.credit,
         balance: tx.balance,
@@ -90,6 +98,9 @@ export async function upsertBankTransactions(
 
   return { created, skipped, skippedRows }
 }
+
+/** A transfer row's target account, for its label (ENG-30) */
+const withTarget = { transferAccount: { select: { displayName: true } } } as const
 
 /** `accountId` omitted = every bank account. */
 export async function getBankTransactions(params: {
@@ -128,9 +139,11 @@ export async function getBankTransactions(params: {
   if (params.direction === 'OUT') where.debit = { gt: 0 }
 
   if (params.category) {
+    // A transfer is in no category bucket (ENG-30): the donut doesn't count it, so its slice doesn't list it
+    where.transfer = false
     // The buckets depend on the card-payment patterns, so the category is
     // matched in JS over the period's rows (hundreds a year), then paged
-    const rows = await prisma.bankTransaction.findMany({ where, orderBy: { date: 'desc' } })
+    const rows = await prisma.bankTransaction.findMany({ where, orderBy: { date: 'desc' }, include: withTarget })
     const matching = rows.filter(r => bankRowCategory(r) === params.category)
     const start = params.skip ?? 0
     return matching.slice(start, params.take !== undefined ? start + params.take : undefined)
@@ -139,6 +152,7 @@ export async function getBankTransactions(params: {
   return prisma.bankTransaction.findMany({
     where,
     orderBy: { date: 'desc' },
+    include: withTarget,
     ...(params.take !== undefined ? { take: params.take } : {}),
     ...(params.skip !== undefined ? { skip: params.skip } : {}),
   })
@@ -148,7 +162,9 @@ export async function updateBankTransaction(
   id: string,
   data: { description?: string; note?: string; ignored?: boolean }
 ) {
-  return prisma.bankTransaction.update({ where: { id }, data })
+  // Hidden and transfer are exclusive (ENG-30): hiding a transfer takes the mark off
+  const unmark = data.ignored ? { transfer: false, transferAccountId: null, transferManual: false } : {}
+  return prisma.bankTransaction.update({ where: { id }, data: { ...data, ...unmark } })
 }
 
 /**
@@ -225,7 +241,7 @@ export async function getBankMonthlySummary(
   const txs = await prisma.bankTransaction.findMany({
     where: {
       ...accountWhere(accountId),
-      ignored: false,
+      ...COUNTED_BANK_ROWS,
       description: nameMatch(filter),
       date: { gte: new Date(year, 0, 1), lte: new Date(year, 11, 31, 23, 59, 59) },
     },

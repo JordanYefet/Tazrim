@@ -1,4 +1,5 @@
 import { prisma } from './client'
+import { COUNTED_BANK_ROWS } from './bank-counts'
 import { accountWhere, type AccountFilter } from './accounts'
 import {
   detectUnusualTransactions,
@@ -45,7 +46,7 @@ export function unusualRange({ year, month, now = new Date() }: { year: number; 
  */
 export async function latestTransactionDate(): Promise<Date | null> {
   const [b, c] = await Promise.all([
-    prisma.bankTransaction.findFirst({ where: { ignored: false }, orderBy: { date: 'desc' }, select: { date: true } }),
+    prisma.bankTransaction.findFirst({ where: COUNTED_BANK_ROWS, orderBy: { date: 'desc' }, select: { date: true } }),
     prisma.creditCardTransaction.findFirst({
       where: { ignored: false },
       orderBy: { billingDate: 'desc' },
@@ -76,7 +77,7 @@ export async function getUnusualTransactions(query: UnusualQuery = {}): Promise<
   const where = { ...accountWhere(query.accountId), ignored: false }
   const [bankRows, cardRows, dismissals] = await Promise.all([
     prisma.bankTransaction.findMany({
-      where,
+      where: { ...where, ...COUNTED_BANK_ROWS },
       select: { id: true, accountId: true, date: true, description: true, originalDescription: true, debit: true, credit: true },
     }),
     prisma.creditCardTransaction.findMany({
