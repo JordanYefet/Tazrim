@@ -1,4 +1,5 @@
 import { prisma, type Db } from './client'
+import { COUNTED_BANK_ROWS } from './bank-counts'
 import { accountWhere, type AccountFilter } from './accounts'
 import { nameMatch, type NameFilter } from './name-filter'
 import {
@@ -61,6 +62,7 @@ export async function setBankCategory(params: {
   const tx = await prisma.bankTransaction.findUnique({ where: { id: params.id }, include: { account: true } })
   if (!tx) throw new BankCategoryError('לא נמצא', 404)
   if (isCardPaymentRow(tx)) throw new BankCategoryError('לתשלום לחברת האשראי אין קטגוריה: הפירוט שלו בכרטיס', 400)
+  if (tx.transfer) throw new BankCategoryError('להעברה בין החשבונות שלי אין קטגוריה', 400)
 
   if (params.scope === 'rule' && (await isGenericDescription(tx.originalDescription))) {
     throw new BankCategoryError('תיאור כללי: הקטגוריה נשמרת לתנועה זו בלבד', 400)
@@ -122,6 +124,8 @@ async function setRuleRows(
       originalDescription: rule.originalDescription,
       account: { provider: rule.provider, kind: 'BANK' as const },
       categoryManual: false,
+      // A transfer between own accounts has no category (ENG-30)
+      transfer: false,
       ...directionWhere(rule.direction),
     },
     select: { id: true, description: true, originalDescription: true, note: true, debit: true, credit: true },
@@ -195,9 +199,10 @@ export async function applyBankCategoryMany(db: Db, idList: string[], category: 
   const ids = [...new Set(idList)]
   const rows = await db.bankTransaction.findMany({
     where: { id: { in: ids } },
-    select: { id: true, description: true, originalDescription: true, debit: true, credit: true },
+    select: { id: true, description: true, originalDescription: true, debit: true, credit: true, transfer: true },
   })
   if (rows.length !== ids.length) throw new BankCategoryError('לא נמצא', 404)
+  if (rows.some(r => r.transfer)) throw new BankCategoryError('להעברה בין החשבונות שלי אין קטגוריה', 400)
   if (rows.some(isCardPaymentRow)) {
     throw new BankCategoryError('לתשלום לחברת האשראי אין קטגוריה: הפירוט שלו בכרטיס', 400)
   }
@@ -251,7 +256,7 @@ export async function getBankCategoryMonthly(
   opts: { cardPayments: 'bucket' | 'exclude' } = { cardPayments: 'bucket' }
 ): Promise<CategoryMonthly> {
   const rows = await prisma.bankTransaction.findMany({
-    where: { ...accountWhere(accountId), ignored: false, date: yearWhere(year), ...directionWhere(direction) },
+    where: { ...accountWhere(accountId), ...COUNTED_BANK_ROWS, date: yearWhere(year), ...directionWhere(direction) },
     select: bankRowSelect,
   })
   const result: CategoryMonthly = {}
@@ -276,7 +281,7 @@ export async function getBankCategoryStats(
   const rows = await prisma.bankTransaction.findMany({
     where: {
       ...accountWhere(accountId),
-      ignored: false,
+      ...COUNTED_BANK_ROWS,
       date: yearWhere(year, month),
       description: nameMatch(filter),
       ...directionWhere(direction),

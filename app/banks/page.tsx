@@ -279,6 +279,7 @@ export default async function BanksPage({ searchParams }: { searchParams: Promis
               categoryColors={table.categoryColors}
               genericDescriptions={table.genericDescriptions}
               cards={badgeCards(cardAccounts)}
+              transferTargets={accounts.map(a => ({ id: a.id, name: a.displayName }))}
               activeCategory={params.category}
               flowFilter={<FlowFilter key="flow" basePath={accountPath('BANK')} params={params} current={flow} />}
             />

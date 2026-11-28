@@ -4,7 +4,7 @@ import { startTransition, useRef, useState, type ReactNode } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { formatDate } from '@/lib/utils/date'
 import { formatCurrency, formatCurrencyWhole } from '@/lib/utils/currency'
-import { X, EyeOff, Eye } from 'lucide-react'
+import { X, EyeOff, Eye, ArrowLeftRight } from 'lucide-react'
 import { cn } from '@/lib/utils/cn'
 import { UnusualBadge } from '@/components/insights/unusual-badge'
 import type { UnusualFlag } from '@/lib/insights/unusual'
@@ -28,6 +28,8 @@ import { PhoneTransactionRows, PhoneRowActions, dayKey } from '@/components/tran
 import { useOptimisticRows } from '@/hooks/use-optimistic-rows'
 import { bankChangeHits, idsChange, type BankScope } from '@/lib/tables/category-change'
 import type { SearchResult } from '@/lib/search/query'
+import { transferLabel } from '@/lib/insights/transfer'
+import { TransferDialog, type TransferChoice, type TransferTarget } from '@/components/bank/transfer-dialog'
 
 const LABEL = Object.fromEntries(BANK_COLUMNS.map(c => [c.key, c.label])) as Record<BankColumn, string>
 const BANK_KEYS = BANK_COLUMNS.map(c => c.key)
@@ -47,6 +49,11 @@ interface BankTx {
   category: string | null
   categoryManual: boolean
   ignored: boolean
+  /** Money moved between the owner's own accounts (ENG-30): shown with a label, counted nowhere */
+  transfer?: boolean
+  transferAccountId?: string | null
+  /** The managed account a transfer went to / came from; none when it isn't managed here */
+  transferAccount?: { displayName: string } | null
   /** An uncategorized row's likely category (lib/insights/category-suggestions); never applied by itself */
   suggestion?: { category: string; fromAmount: number; fromDate: string }
 }
@@ -54,8 +61,11 @@ interface BankTx {
 interface Category { id: string; name: string }
 
 
-/** Rows that take a category: the card payment and ignored rows have none */
-const selectable = (tx: BankTx) => !tx.ignored && !isCardPaymentRow(tx)
+/** Rows that take a category: the card payment, ignored rows and transfers have none */
+const selectable = (tx: BankTx) => !tx.ignored && !tx.transfer && !isCardPaymentRow(tx)
+
+/** A transfer's chip text, with its target's name when it is a managed account */
+const labelOf = (tx: BankTx) => transferLabel(tx, tx.transferAccount?.displayName)
 
 export function BankTransactionsTable({
   accountId,
@@ -74,6 +84,7 @@ export function BankTransactionsTable({
   genericDescriptions = [],
   categoryColors = {},
   cards = [],
+  transferTargets = [],
 }: (
   | {
       /** The bank account these rows belong to */
@@ -112,6 +123,8 @@ export function BankTransactionsTable({
   genericDescriptions?: string[]
   /** Every card (archived too): a card-payment row links to the card(s) it paid */
   cards?: BadgeCard[]
+  /** The household's bank accounts that aren't archived: where a transfer can go (ENG-30) */
+  transferTargets?: TransferTarget[]
 }) {
   const [columns, setColumns] = useState(initialColumns as BankColumn[])
   const { shown: shownColumns, cellClass: columnClass } = useColumnMotion(BANK_KEYS, columns)
@@ -125,6 +138,8 @@ export function BankTransactionsTable({
   const [editing, setEditing] = useState<{ id: string; field: 'note'; value: string } | null>(null)
   // The row whose category window is open
   const [picking, setPicking] = useState<string | null>(null)
+  // The row whose transfer window is open (ENG-30)
+  const [transferring, setTransferring] = useState<string | null>(null)
   const [categoryError, setCategoryError] = useState<string | null>(null)
   const [generic, setGeneric] = useState(() => new Set(genericDescriptions))
   // Rows ticked for one category at once; the page remounts the table on a new data set, which clears it
@@ -229,6 +244,7 @@ export function BankTransactionsTable({
   }
 
   const pickingTx = picking ? transactions.find(t => t.id === picking) : undefined
+  const transferringTx = transferring ? transactions.find(t => t.id === transferring) : undefined
 
   const selectableRows = transactions.filter(selectable)
   const allSelected = selectableRows.length > 0 && selectableRows.every(t => selected.has(t.id))
@@ -294,11 +310,45 @@ export function BankTransactionsTable({
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ignored }),
     })
+    // Hiding a transfer takes the mark off: a row is hidden or a transfer, never both
+    const unmark = ignored ? { transfer: false, transferAccountId: null, transferAccount: null } : {}
     if (showIgnored) {
-      setTransactions(prev => prev.map(t => t.id === tx.id ? { ...t, ignored } : t))
+      setTransactions(prev => prev.map(t => t.id === tx.id ? { ...t, ignored, ...unmark } : t))
     } else {
       setTransactions(prev => prev.filter(t => t.id !== tx.id))
     }
+  }
+
+  /**
+   * Marks a row (or, with the rule, every row of its description) as a transfer between own accounts, or clears it.
+   * The server's answer says which rows changed; they get the mark (and lose their category and hidden flag) at once.
+   */
+  async function saveTransfer(tx: BankTx, choice: TransferChoice) {
+    let res: Response | null = null
+    try {
+      res = await fetch(`/api/bank/transactions/${tx.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ transfer: choice.transfer, transferAccountId: choice.targetAccountId, transferScope: choice.scope }),
+      })
+    } catch {}
+    if (!res?.ok) {
+      setCategoryError((res && (await res.json().catch(() => null))?.error) || 'שמירת ההעברה נכשלה')
+      return
+    }
+    const ids = new Set((await res.json() as { updatedIds: string[] }).updatedIds)
+    const name = transferTargets.find(t => t.id === choice.targetAccountId)?.name
+    setTransferring(null)
+    setCategoryError(null)
+    setTransactions(prev => prev.map(t => {
+      if (!ids.has(t.id)) return t
+      return choice.transfer
+        ? { ...t, transfer: true, transferAccountId: choice.targetAccountId, transferAccount: name ? { displayName: name } : null, ignored: false, category: null, categoryManual: false }
+        : { ...t, transfer: false, transferAccountId: null, transferAccount: null }
+    }))
+    if (choice.transfer) setSelected(prev => new Set([...prev].filter(id => !ids.has(id))))
+    // Every total on the page leaves the transfer out
+    router.refresh()
   }
 
   function filterMerchant(description: string) {
@@ -342,6 +392,7 @@ export function BankTransactionsTable({
     category: isCardPaymentRow(tx) ? CARD_PAYMENT_CATEGORY : (tx.category ?? undefined),
     note: tx.note || undefined,
     ignored: tx.ignored,
+    ...(tx.transfer ? { transfer: true, transferLabel: labelOf(tx) } : {}),
     recurringLabel: recurring[tx.id]?.manual ? recurring[tx.id].name : undefined,
   }))
   const txById = new Map(transactions.map(t => [t.id, t]))
@@ -540,14 +591,15 @@ export function BankTransactionsTable({
                       tx={tx}
                       color={tx.category ? categoryColors[tx.category] : undefined}
                       onOpen={() => setPicking(tx.id)}
+                      onOpenTransfer={() => setTransferring(tx.id)}
                       onSuggest={category => acceptSuggestion(tx, category)}
                     />
                   </td>
                   <td className="py-2.5 px-4 text-[hsl(var(--expense))] font-medium tabular-nums">
-                    <span data-money data-flow="out">{tx.debit > 0 ? formatCurrency(tx.debit) : ''}</span>
+                    <span data-money data-flow={tx.transfer ? undefined : 'out'} className={cn(tx.transfer && 'text-muted-foreground')}>{tx.debit > 0 ? formatCurrency(tx.debit) : ''}</span>
                   </td>
                   <td className="py-2.5 px-4 text-[hsl(var(--income))] font-medium tabular-nums">
-                    <span data-money data-flow="in">{tx.credit > 0 ? formatCurrency(tx.credit) : ''}</span>
+                    <span data-money data-flow={tx.transfer ? undefined : 'in'} className={cn(tx.transfer && 'text-muted-foreground')}>{tx.credit > 0 ? formatCurrency(tx.credit) : ''}</span>
                   </td>
                   {!scope.several && (
                     <td className="py-2.5 px-4 whitespace-nowrap text-muted-foreground tabular-nums"><span data-money>{formatCurrency(tx.balance)}</span></td>
@@ -583,6 +635,20 @@ export function BankTransactionsTable({
                       <MarkRecurringButton source="bank" transactionId={tx.id} seriesName={recurring[tx.id]?.name} className="me-0.5 align-middle max-sm:hidden" />
                     ) : (
                       <span aria-hidden className="me-0.5 inline-block h-7 w-7 align-middle max-sm:hidden" />
+                    )}
+                    {/* A transfer between own accounts (ENG-30), in the same place on every row;
+                        the card payment has none (it is counted its own way) */}
+                    {isCardPaymentRow(tx) ? (
+                      <span aria-hidden className="me-0.5 inline-block h-7 w-7 align-middle max-sm:hidden" />
+                    ) : (
+                      <button
+                        onClick={() => setTransferring(tx.id)}
+                        aria-label={tx.transfer ? 'עריכת העברה בין החשבונות שלי' : 'סימון כהעברה בין החשבונות שלי'}
+                        title="העברה בין החשבונות שלי"
+                        className="relative me-0.5 inline-flex h-7 w-7 items-center justify-center rounded-md align-middle transition-colors hover:bg-muted max-sm:hidden before:absolute before:-inset-y-[8px] before:inset-x-0 before:content-['']"
+                      >
+                        <ArrowLeftRight className={cn('h-3.5 w-3.5', tx.transfer ? 'text-primary' : 'text-muted-foreground')} />
+                      </button>
                     )}
                     <button
                       onClick={() => toggleIgnored(tx)}
@@ -644,8 +710,18 @@ export function BankTransactionsTable({
             canMark={!tx.ignored && tx.debit > 0}
             ignored={tx.ignored}
             onToggleIgnored={async () => { setPicking(null); await toggleIgnored(tx) }}
+            transfer={{ active: !!tx.transfer, disabled: isCardPaymentRow(tx), onOpen: () => { setPicking(null); setTransferring(tx.id) } }}
           />
         )}
+      />
+
+      {/* "העברה בין החשבונות שלי": the same window from the row's button and from the phone window's footer */}
+      <TransferDialog
+        row={transferringTx}
+        targets={transferTargets}
+        generic={!!transferringTx && generic.has(transferringTx.originalDescription)}
+        onClose={() => setTransferring(null)}
+        onSave={saveTransfer}
       />
     </div>
   )
@@ -714,10 +790,11 @@ function BankCategoryWindow({ tx, generic, categories, colors, onClose, onSave, 
  * card table), with the suggestion under it while the row has none.
  * The card payment has none: its breakdown is the card's own categories.
  */
-function CategoryCell({ tx, color, onOpen, onSuggest }: {
+function CategoryCell({ tx, color, onOpen, onOpenTransfer, onSuggest }: {
   tx: BankTx
   color?: string
   onOpen: () => void
+  onOpenTransfer: () => void
   onSuggest: (category: string) => void
 }) {
   if (isCardPaymentRow(tx)) {
@@ -725,6 +802,19 @@ function CategoryCell({ tx, color, onOpen, onSuggest }: {
   }
   if (tx.ignored) {
     return <span className="line-through text-muted-foreground text-xs">{tx.category ?? ''}</span>
+  }
+  // A transfer has no category: its label sits in the pill's place (same size, so rows keep their height) and opens its window
+  if (tx.transfer) {
+    return (
+      <button
+        onClick={onOpenTransfer}
+        title={labelOf(tx)}
+        className="relative inline-flex h-7 w-40 items-center gap-1.5 rounded-full bg-muted/60 px-2.5 text-xs text-muted-foreground transition-[background-color,transform] duration-fast hover:bg-muted active:scale-[0.97] before:absolute before:inset-x-0 before:-inset-y-2"
+      >
+        <ArrowLeftRight className="h-3 w-3 shrink-0" aria-hidden />
+        <bdi className="min-w-0 flex-1 truncate text-start">{labelOf(tx)}</bdi>
+      </button>
+    )
   }
   return (
     <div className="flex flex-col items-start gap-1">

@@ -110,7 +110,9 @@ async function candidates(db: Db, match: (text: string) => boolean, exact: Exact
     db.creditCardTransaction.findMany({
       select: { id: true, accountId: true, originalMerchantName: true, notes: true, categoryOverride: true, categoryManual: true },
     }),
+    // A transfer takes no category (ENG-30), so no rule reaches it
     db.bankTransaction.findMany({
+      where: { transfer: false },
       select: {
         id: true, accountId: true, originalDescription: true, description: true, note: true,
         debit: true, credit: true, category: true, categoryManual: true,
@@ -303,6 +305,7 @@ async function releaseRow(db: Db, from: FromRow, kind: CategoryKindName) {
   }
   const row = await db.bankTransaction.findUnique({ where: { id: from.id } })
   if (!row) throw new KeywordRuleError('לא נמצא', 404)
+  if (row.transfer) throw new KeywordRuleError('העברה בין החשבונות שלי אין לה קטגוריה', 400)
   const generic = await db.genericDescription.count({ where: { description: row.originalDescription } })
   const takes = ruleKindOf({ source: 'bank', ...row, generic: generic > 0 })
   if (!takes) throw new KeywordRuleError('לתנועה הזאת אין כלל אוטומטי: הקטגוריה נשמרת לה בלבד', 400)

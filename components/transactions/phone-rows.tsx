@@ -1,7 +1,7 @@
 'use client'
 
 import type { ReactNode } from 'react'
-import { Eye, EyeOff, Repeat } from 'lucide-react'
+import { ArrowLeftRight, Eye, EyeOff, Repeat } from 'lucide-react'
 import { cn } from '@/lib/utils/cn'
 import { MarkRecurringButton } from '@/components/recurring/mark-recurring'
 import { formatCurrency } from '@/lib/utils/currency'
@@ -114,7 +114,12 @@ export function PhoneTransactionRows({
                       confined to their 22px line: a tap above or below them is the row's */}
                   {badges && <span className="pointer-events-auto relative shrink-0">{badges}</span>}
                   <span className="min-w-2 flex-1" aria-hidden />
-                  <span data-money data-flow={income ? 'in' : 'out'} className={cn('shrink-0 text-sm font-semibold tabular-nums', income ? 'text-[hsl(var(--income))]' : 'text-[hsl(var(--expense))]')}>
+                  <span
+                    data-money
+                    data-flow={r.transfer ? undefined : income ? 'in' : 'out'}
+                    // A transfer doesn't count in any number, so its amount is dimmed
+                    className={cn('shrink-0 text-sm font-semibold tabular-nums', r.transfer ? 'text-muted-foreground' : income ? 'text-[hsl(var(--income))]' : 'text-[hsl(var(--expense))]')}
+                  >
                     {/* positive = money out; money in is shown green with a plus */}
                     {`${income ? '+' : ''}${formatCurrency(Math.abs(r.amount))}`}
                   </span>
@@ -125,12 +130,13 @@ export function PhoneTransactionRows({
                   <span
                     className={cn(
                       'inline-flex h-[22px] max-w-[45%] shrink-0 items-center gap-1.5 rounded-md px-2 text-[0.6875rem] font-medium',
-                      r.category ? 'text-foreground' : 'bg-muted text-muted-foreground'
+                      r.category && !r.transfer ? 'text-foreground' : 'bg-muted text-muted-foreground'
                     )}
-                    style={color ? { backgroundColor: `color-mix(in srgb, ${color} 16%, transparent)` } : undefined}
+                    style={color && !r.transfer ? { backgroundColor: `color-mix(in srgb, ${color} 16%, transparent)` } : undefined}
                   >
-                    {color && <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: color }} aria-hidden />}
-                    <span className="truncate">{r.category ?? 'ללא קטגוריה'}</span>
+                    {color && !r.transfer && <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: color }} aria-hidden />}
+                    {/* A transfer has no category: its label takes the category chip's place, so rows keep their height */}
+                    <span className="truncate">{r.transfer ? r.transferLabel : (r.category ?? 'ללא קטגוריה')}</span>
                   </span>
                   <span className="min-w-0 flex-1 truncate">
                     {showAccount && r.accountName && <>{r.accountName}</>}
@@ -169,6 +175,7 @@ export function PhoneRowActions({
   canMark,
   ignored,
   onToggleIgnored,
+  transfer,
 }: {
   source: 'bank' | 'card'
   id: string
@@ -177,6 +184,8 @@ export function PhoneRowActions({
   canMark: boolean
   ignored: boolean
   onToggleIgnored: () => void
+  /** Bank rows (ENG-30): "העברה בין החשבונות שלי", opening its window; `disabled` for the card payment (dimmed, in its place) */
+  transfer?: { active: boolean; disabled?: boolean; onOpen: () => void }
 }) {
   return (
     <div className="mt-3 grid grid-cols-2 gap-2 md:hidden">
@@ -196,6 +205,17 @@ export function PhoneRowActions({
         {ignored ? <Eye className="h-4 w-4 text-primary" aria-hidden /> : <EyeOff className="h-4 w-4" aria-hidden />}
         {ignored ? 'בטל הסתרה' : 'הסתר'}
       </button>
+      {transfer && (
+        <button
+          type="button"
+          onClick={transfer.onOpen}
+          disabled={transfer.disabled}
+          className="col-span-2 inline-flex h-11 items-center justify-center gap-2 rounded-xl border text-sm transition-[background-color,transform] duration-quick ease-ui hover:bg-muted active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40 disabled:hover:bg-transparent disabled:active:scale-100"
+        >
+          <ArrowLeftRight className={cn('h-4 w-4', transfer.active && 'text-primary')} aria-hidden />
+          {transfer.active ? 'העברה בין החשבונות שלי · עריכה' : 'העברה בין החשבונות שלי'}
+        </button>
+      )}
     </div>
   )
 }
