@@ -16,6 +16,13 @@ if [ "$(id -u)" = "0" ]; then
   HOME=/home/node exec setpriv --reuid=node --regid=node --init-groups "$0" "$@"
 fi
 
+# ENG-95: a restore staged from Settings (restore-pending.db) takes the database's place first, so
+# the migrations below bring an older backup up to date; then, if the image has migrations the
+# database hasn't applied, a safety copy goes to /data/backups first. A failing copy stops the
+# start (set -e): migrating without it is what it exists to prevent. node:sqlite is built in.
+node --disable-warning=ExperimentalWarning /app/scripts/apply-pending-restore.mjs
+node --disable-warning=ExperimentalWarning /app/scripts/backup-before-migrate.mjs
+
 echo "tazrim: applying database migrations to $db_file"
 node /opt/prisma-cli/node_modules/prisma/build/index.js migrate deploy --schema /app/prisma/schema.prisma
 

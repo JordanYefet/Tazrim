@@ -53,8 +53,9 @@ export async function middleware(req: NextRequest) {
 }
 
 export const config = {
-  // Everything but Next's static files; lib/auth/config.ts decides what stays public
-  matcher: '/((?!_next/static|_next/image).*)',
+  // Everything but Next's static files and the backup upload (that route makes every check itself:
+  // a body passing through here is held in memory, a backup is hundreds of MB); lib/auth/config.ts decides what stays public
+  matcher: '/((?!_next/static|_next/image|api/backup/upload).*)',
   // Node, so TAZRIM_READ_ONLY and TAZRIM_AUTH are read when the server runs, and Prisma checks the session
   runtime: 'nodejs',
 }
