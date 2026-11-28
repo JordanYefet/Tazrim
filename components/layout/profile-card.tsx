@@ -191,7 +191,7 @@ export function ProfileButton() {
               <>
                 {/* Who is signed in; opens People and devices (it has no row of its own) */}
                 <DropdownMenu.Item asChild className="flex cursor-pointer select-none items-center gap-2.5 rounded-xl px-2.5 py-2 outline-none transition-colors data-[highlighted]:bg-muted">
-                  <Link href="/settings/people" aria-label={`${me.name}: אנשים ומכשירים`}>
+                  <Link href="/settings/access#people" aria-label={`${me.name}: אנשים ומכשירים`}>
                     <Avatar me={me} size={40} />
                     <span className="flex min-w-0 flex-1 flex-col">
                       <span className="truncate text-sm font-semibold">{me.name}</span>

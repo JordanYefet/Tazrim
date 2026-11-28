@@ -36,7 +36,7 @@ export const LINK =
   'font-medium text-primary underline-offset-4 hover-fine:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded'
 
 /** The page these sections live on, and its anchors */
-export const NETWORK_PAGE = '/settings/network'
+export const NETWORK_PAGE = '/settings/advanced'
 
 export function PhonesSettings({ inSetup, initial, network }: { inSetup?: boolean; initial?: InstallView; network?: NetworkInfo }) {
   const data = useInstallData(initial, network)

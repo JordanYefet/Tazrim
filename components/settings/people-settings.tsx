@@ -86,7 +86,7 @@ export function PeopleSettings({ initial, recovered, open }: { initial: PeopleIn
   useEffect(() => {
     if (!open || !info || opened.current) return
     opened.current = true
-    window.history.replaceState(null, '', '/settings/people')
+    window.history.replaceState(null, '', '/settings/access#people')
     const me = info.people.find(p => p.id === info.me)
     if (open === 'password') setEditingPassword(true)
     else if (me) makeInvite(me)
@@ -217,7 +217,7 @@ export function PeopleSettings({ initial, recovered, open }: { initial: PeopleIn
   return (
     <div className="space-y-6">
       <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">אנשים ומכשירים</h1>
+        <h2 className="text-xl font-semibold tracking-tight">אנשים ומכשירים</h2>
         <p className="text-sm text-muted-foreground text-pretty">כל מי שכאן רואה ועורך את אותם נתונים. נכנסים עם שם וסיסמה, ומי שרוצה גם עם מפתח (Face ID, Touch ID).</p>
       </div>
       {recovered && info?.thisDevice === null && (

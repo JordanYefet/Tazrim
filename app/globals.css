@@ -769,6 +769,39 @@ html {
   .col-in, .col-out { animation: none; }
 }
 
+/* Settings tabs (components/settings/settings-shell.tsx): one pill behind the selected tab. Its place
+   is plain CSS from --i / --n, so the server render is right on first paint; a change of --i slides it
+   (a transition retargets from where it is). Reduced motion: it just jumps. */
+.settings-tabs { --pad: 0.25rem; --gap: 0.125rem; }
+.settings-pill {
+  position: absolute;
+  inset-block: var(--pad);
+  inset-inline-start: var(--pad);
+  width: calc((100% - 2 * var(--pad) - (var(--n) - 1) * var(--gap)) / var(--n));
+  border-radius: 0.5rem;
+  background: hsl(var(--card));
+  box-shadow: var(--elevation-1);
+  transform: translate3d(calc(var(--i) * -1 * (100% + var(--gap))), 0, 0);
+  transition: transform 320ms var(--ease-spring);
+}
+@media (prefers-reduced-motion: reduce) {
+  .settings-pill { transition: none; }
+}
+
+/* Arriving at a section by anchor (#egress): a soft wash behind it, once. Opacity only, so it stays under reduced motion */
+[data-flash] { position: relative; isolation: isolate; }
+[data-flash]::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -0.75rem;
+  border-radius: 1.25rem;
+  background: hsl(var(--primary) / 0.1);
+  pointer-events: none;
+  animation: settings-flash 1400ms var(--ease-ui) both;
+}
+@keyframes settings-flash { 0% { opacity: 0; } 20% { opacity: 1; } 100% { opacity: 0; } }
+
 /* A page arriving (every page, one entrance): the heading is already there;
    everything under it rises 6px and fades in on the page beat, together (no
    stagger), while its numbers roll and its charts draw (lib/motion.ts). Put

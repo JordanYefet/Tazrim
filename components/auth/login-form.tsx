@@ -157,7 +157,7 @@ export function LoginForm() {
         // Straight to People, to add a passkey on this device and make a new recovery code
         <form
           key="recovery"
-          onSubmit={e => { e.preventDefault(); post('/api/auth/recover', { code }, '/settings/people?recovered=1') }}
+          onSubmit={e => { e.preventDefault(); post('/api/auth/recover', { code }, '/settings/access?recovered=1#people') }}
           className="auth-swap flex flex-col gap-5"
         >
           <div className="space-y-1">

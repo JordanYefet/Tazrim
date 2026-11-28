@@ -27,7 +27,7 @@ describe('PhonesSettings', () => {
     const html = text(renderToStaticMarkup(<PhonesSettings initial={view()} network={net()} />))
     expect(html).toContain('http://192.168.1.20:3006')
     expect(html).toContain('בלי הצפנה')
-    expect(html).toContain('href="/settings/network#https"')
+    expect(html).toContain('href="/settings/advanced#https"')
     for (const g of ['שהכתובת לא תשתנה', 'איפה הכתובת של המחשב', 'התקנה כאפליקציה בטלפון']) expect(html).toContain(g)
   })
 
@@ -51,7 +51,7 @@ describe('HttpsSettings', () => {
   it('off: the switch is off, files stay and wait for it, the prerequisite links to the guide', () => {
     const html = text(renderToStaticMarkup(<HttpsSettings initial={view()} network={net()} />))
     expect(html).toMatch(/role="switch" aria-checked="false" aria-labelledby="https-switch-label"/)
-    expect(html).toContain('href="/settings/network?guide=reserve"')
+    expect(html).toContain('href="/settings/advanced?guide=reserve"')
     expect(html).toContain('https://tazrim.internal')
     expect(html.match(/קודם מפעילים HTTPS/g)).toHaveLength(2)
   })
@@ -107,10 +107,10 @@ describe('NetworkSettings', () => {
   })
 
   it('the old addresses open their section, keeping ?guide=', () => {
-    expect(networkHref('phones', {})).toBe('/settings/network#phones')
-    expect(networkHref('phones', { guide: 'reserve' })).toBe('/settings/network?guide=reserve#phones')
-    expect(networkHref('https', {})).toBe('/settings/network#https')
-    expect(networkHref('advanced', { guide: '"><x' })).toBe('/settings/network#advanced')
+    expect(networkHref('phones', {})).toBe('/settings/advanced#phones')
+    expect(networkHref('phones', { guide: 'reserve' })).toBe('/settings/advanced?guide=reserve#phones')
+    expect(networkHref('https', {})).toBe('/settings/advanced#https')
+    expect(networkHref('advanced', { guide: '"><x' })).toBe('/settings/advanced#advanced')
   })
 })
 

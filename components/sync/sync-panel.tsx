@@ -100,7 +100,7 @@ function CompanyList({
         <div className="mx-4 mb-1 mt-1 flex flex-col items-center gap-2 rounded-xl bg-muted px-4 py-5 text-center">
           <span className="text-sm font-medium">אין עדיין חשבון שמסתנכרן</span>
           <span className="text-xs leading-relaxed text-muted-foreground">מוסיפים חשבון בנק או כרטיס מחברה שנתמכת בסנכרון, והיא תופיע כאן.</span>
-          <Link href="/settings?new=bank" onClick={onClose} className="mt-1 text-sm font-medium text-primary underline-offset-2 hover:underline">
+          <Link href="/settings/data?new=bank#accounts" onClick={onClose} className="mt-1 text-sm font-medium text-primary underline-offset-2 hover:underline">
             הוספת חשבון בהגדרות
           </Link>
         </div>
@@ -512,7 +512,7 @@ function BlockedHint({ hosts, company }: { hosts?: string[]; company?: string })
             </span>
           ))}{' '}
           {page.length === 1 ? 'נחסם' : 'נחסמו'} בבידוד הרשת.{' '}
-          <Link href="/settings/egress" className="font-medium text-primary underline-offset-2 hover:underline">
+          <Link href="/settings/advanced#egress" className="font-medium text-primary underline-offset-2 hover:underline">
             אישור בהגדרות
           </Link>
         </>
