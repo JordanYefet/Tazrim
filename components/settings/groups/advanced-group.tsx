@@ -5,6 +5,7 @@ import { DangerZone } from '@/components/settings/danger-zone'
 import { DebugSettings } from '@/components/settings/debug-settings'
 import { NetworkSettings } from '@/components/settings/network-settings'
 import { SettingsBlock } from '@/components/settings/settings-block'
+import { TopologyMap } from '@/components/settings/topology/topology-map'
 import { isAuthRequired } from '@/lib/auth/config'
 import { currentSession, viewerIsAdmin } from '@/lib/auth/http'
 import { hasOwnPassword } from '@/lib/auth/household'
@@ -16,6 +17,7 @@ import { mayUseLogs } from '@/lib/log/access'
 import { getShowBrowser, inDocker } from '@/lib/log/browser-flag'
 import { settingsMode } from '@/lib/settings/mode'
 import { visibleSections } from '@/lib/settings/sections'
+import { loadTopology } from '@/lib/topology/server'
 
 const QUIET = 'surface rounded-2xl p-5 text-sm text-muted-foreground text-pretty'
 
@@ -27,7 +29,8 @@ export async function AdvancedGroup() {
   const admin = await viewerIsAdmin()
   const session = auth ? await currentSession() : null
   const egressAllowed = show.has('egress') && mayUseEgress(requestHeaders)
-  const [network, egress, hasPassword] = await Promise.all([
+  const [topology, network, egress, hasPassword] = await Promise.all([
+    show.has('topology') ? loadTopology(mayUseEgress(requestHeaders)).catch(() => null) : null,
     show.has('network') ? Promise.all([getInstallView(), getNetworkInfo()]) : null,
     egressAllowed ? getEgressView().catch(() => null) : null,
     session ? hasOwnPassword(session.personId) : false,
@@ -36,6 +39,13 @@ export async function AdvancedGroup() {
 
   return (
     <>
+      {topology && (
+        <div dir="ltr" lang="en" className="text-left">
+          <SettingsBlock id="topology" title="Live topology" description="What is running right now, and where traffic is allowed to go. Hover or tap a part for details.">
+            <TopologyMap initial={topology} />
+          </SettingsBlock>
+        </div>
+      )}
       {network && (
         <SettingsBlock id="network" title="טלפונים ורשת" description="פתיחה של תזרים מטלפון או מטאבלט ברשת הביתית, חיבור מוצפן, והכתובות של המחשב.">
           <AdminOnly admin={admin}>
