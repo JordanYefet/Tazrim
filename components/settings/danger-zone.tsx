@@ -86,7 +86,7 @@ export function DangerZone({ confirmIdentity, hasPassword }: { confirmIdentity: 
   return (
     <div className="space-y-3">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-destructive dark:text-red-400">אזור מסוכן</h1>
+        <h2 className="text-xl font-semibold tracking-tight text-destructive dark:text-red-400">אזור מסוכן</h2>
         <p className="text-sm text-muted-foreground">פעולות שאי אפשר לבטל.</p>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4 rounded-xl surface border-destructive/40 p-4 md:p-6">

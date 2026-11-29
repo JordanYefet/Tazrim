@@ -23,7 +23,7 @@ export function GeneralSettings({ view }: { view: AppSettingsView }) {
         options={CONCURRENCY}
       />
       <div className="space-y-6">
-        <h2 className="pt-2 text-lg font-semibold tracking-tight">מתקדם</h2>
+        <h2 className="pt-2 text-lg font-semibold tracking-tight">הגדרות כניסה</h2>
         <TextSetting
           name="origins"
           title="כתובות מורשות לכניסה"

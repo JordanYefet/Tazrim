@@ -1,25 +1,70 @@
+import { headers } from 'next/headers'
 import { listAccountsWithCounts } from '@/lib/db/accounts'
 import { getCardPayerEvidence, localToday } from '@/lib/db/card-payers'
+import { getCushion } from '@/lib/db/settings'
 import { isImportSupported } from '@/lib/upload/import'
 import { AccountsManager, type ManagedAccount } from '@/components/accounts/accounts-manager'
 import { parseNewKind } from '@/components/accounts/account-kinds'
-import { SettingsSection } from '@/components/settings/settings-section'
+import { AdminOnly } from '@/components/settings/admin-only'
+import { BackupSettings } from '@/components/settings/backup-settings'
+import { CushionSetting } from '@/components/settings/cushion-setting'
+import { ImportProfilesManager } from '@/components/settings/import-profiles-manager'
+import { SettingsBlock } from '@/components/settings/settings-block'
 import { listImportProfiles } from '@/lib/db/import-profiles'
+import { toProfileView } from '@/lib/import/profile-view'
 import { BANK_COLORS, CARD_COLORS } from '@/lib/nav/state'
-import { headers } from 'next/headers'
 import { prisma } from '@/lib/db/client'
 import { isAuthRequired } from '@/lib/auth/config'
+import { currentSession, viewerIsAdmin } from '@/lib/auth/http'
+import { hasOwnPassword } from '@/lib/auth/household'
+import { listCopies } from '@/lib/backup'
 import { isReadOnly } from '@/lib/read-only'
 import { maySync } from '@/lib/sync/access'
 import { matchSignIns } from '@/lib/accounts/sign-ins'
+import { settingsMode } from '@/lib/settings/mode'
+import { visibleSections } from '@/lib/settings/sections'
 import type { SyncReadiness } from '@/components/accounts/add-account-sheet'
 import type { AccountSource } from '@/components/accounts/data-source'
 
-export const dynamic = 'force-dynamic'
+/** Settings → Data: accounts and cards, backup, the projection's cushion, import mappings (each was a page) */
+export async function DataGroup({ newParam }: { newParam?: string }) {
+  const show = new Set(visibleSections('data', settingsMode()))
+  const [accounts, backup, cushion, profiles] = await Promise.all([
+    accountsProps(),
+    show.has('backup') ? backupProps() : null,
+    getCushion(),
+    listImportProfiles().then(p => p.map(toProfileView)),
+  ])
+  return (
+    <>
+      <SettingsBlock id="accounts">
+        <AccountsManager accounts={accounts.accounts} initialNewKind={parseNewKind(newParam)} payerEvidence={accounts.payerEvidence} today={accounts.today} sync={accounts.sync} />
+      </SettingsBlock>
+      {backup && (
+        <SettingsBlock id="backup" title="גיבוי ושחזור" description="הורדת כל הנתונים לקובץ אחד, ושחזור מקובץ כזה.">
+          <AdminOnly admin={backup.admin}>
+            <BackupSettings confirmIdentity={backup.confirmIdentity} hasPassword={backup.hasPassword} initialCopies={backup.admin ? listCopies() : []} />
+          </AdminOnly>
+        </SettingsBlock>
+      )}
+      <SettingsBlock id="projection" title="תחזית">
+        <CushionSetting initial={cushion} />
+      </SettingsBlock>
+      <SettingsBlock id="import-profiles">
+        <ImportProfilesManager profiles={profiles} />
+      </SettingsBlock>
+    </>
+  )
+}
 
-/** Account management (the old /accounts page); ?new=bank|card opens the add form */
-export default async function AccountsSettingsPage({ searchParams }: { searchParams: Promise<{ new?: string }> }) {
-  const { new: newParam } = await searchParams
+async function backupProps() {
+  const auth = isAuthRequired()
+  const session = auth ? await currentSession() : null
+  const admin = await viewerIsAdmin()
+  return { admin, confirmIdentity: auth, hasPassword: session ? await hasOwnPassword(session.personId) : false }
+}
+
+async function accountsProps() {
   // The colour each account has by position (dots, charts), as in the nav: the brand default's fallback
   const position = { BANK: 0, CREDIT_CARD: 0 } as Record<string, number>
   const positionColor = (kind: string, archived: boolean) => {
@@ -93,10 +138,5 @@ export default async function AccountsSettingsPage({ searchParams }: { searchPar
     payerAccountId: a.payerAccountId,
     source: sourceOf(a.id),
   }))
-
-  return (
-    <SettingsSection>
-      <AccountsManager accounts={accounts} initialNewKind={parseNewKind(newParam)} payerEvidence={payerEvidence} today={localToday(now)} sync={sync} />
-    </SettingsSection>
-  )
+  return { accounts, payerEvidence, today: localToday(now), sync }
 }

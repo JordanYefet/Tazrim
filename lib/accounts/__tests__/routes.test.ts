@@ -105,13 +105,13 @@ describe('isNavActive', () => {
 
 describe('settingsAccountsHref', () => {
   it('points at Settings → accounts', () => {
-    expect(settingsAccountsHref({})).toBe('/settings/accounts')
-    expect(settingsAccountsHref(undefined)).toBe('/settings/accounts')
+    expect(settingsAccountsHref({})).toBe('/settings/data#accounts')
+    expect(settingsAccountsHref(undefined)).toBe('/settings/data#accounts')
   })
 
   it('keeps ?new= and any other param (the old /accounts redirect)', () => {
-    expect(settingsAccountsHref({ new: 'card' })).toBe('/settings/accounts?new=card')
-    expect(settingsAccountsHref({ new: 'BANK', extra: ['a', 'b'] })).toBe('/settings/accounts?new=BANK&extra=a&extra=b')
+    expect(settingsAccountsHref({ new: 'card' })).toBe('/settings/data?new=card#accounts')
+    expect(settingsAccountsHref({ new: 'BANK', extra: ['a', 'b'] })).toBe('/settings/data?new=BANK&extra=a&extra=b#accounts')
   })
 })
 

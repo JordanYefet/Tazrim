@@ -105,14 +105,14 @@ export function AccountsManager({
   function addingChange(open: boolean) {
     setAdding(open)
     // Drop ?new= so a refresh does not reopen the sheet
-    if (!open && initialNewKind) router.replace('/settings/accounts', { scroll: false })
+    if (!open && initialNewKind) router.replace('/settings/data', { scroll: false })
   }
 
   return (
     <div className="space-y-6 min-w-0">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight mb-1">חשבונות וכרטיסים</h1>
+          <h2 className="text-xl font-semibold tracking-tight mb-1">חשבונות וכרטיסים</h2>
           <p className="text-sm text-muted-foreground">חשבונות הבנק וכרטיסי האשראי, ומאיפה כל אחד מקבל את התנועות</p>
         </div>
         <button
