@@ -10,6 +10,7 @@ import { FAILURE_TEXT, STEP_TEXT, monthsBackDay, shortDay, timeAgo } from '@/lib
 import type { QueueItemView, QueueView, RunView } from '@/lib/sync/runs'
 import type { LinkAction, UnknownAccount, Candidate } from '@/lib/sync/store'
 import type { CompanyInfo, LoginInput, SyncApi } from './use-sync'
+import { browserNoiseLine, splitBrowserNoise } from '@/lib/egress/browser-noise'
 import { MoneyText } from '@/components/ui/money-text'
 
 const ROW =
@@ -494,21 +495,31 @@ function LinkAccounts({
 /** Network isolation (ENG-133): the site a failed sync was refused, and where to approve it */
 function BlockedHint({ hosts, company }: { hosts?: string[]; company?: string }) {
   if (!hosts?.length) return null
+  // Chrome's own requests (ENG-143) are no reason to approve anything: one dimmed line, and no link when they are all there is
+  const { page, browser } = splitBrowserNoise(hosts, h => h)
+  const prefix = company && <span className="font-medium text-foreground">{company}: </span>
   return (
     <p className="text-[0.8125rem] leading-relaxed text-muted-foreground text-pretty">
       {/* Each company has its own list (ENG-142): in "sync all" the hint says whose sites they are */}
-      {company && <span className="font-medium text-foreground">{company}: </span>}
-      {hosts.length === 1 ? 'האתר ' : 'האתרים '}
-      {hosts.map((h, i) => (
-        <span key={h}>
-          {i > 0 && ', '}
-          <bdi dir="ltr" className="font-mono">{h}</bdi>
-        </span>
-      ))}{' '}
-      {hosts.length === 1 ? 'נחסם' : 'נחסמו'} בבידוד הרשת.{' '}
-      <Link href="/settings/egress" className="font-medium text-primary underline-offset-2 hover:underline">
-        אישור בהגדרות
-      </Link>
+      {prefix}
+      {page.length > 0 && (
+        <>
+          {page.length === 1 ? 'האתר ' : 'האתרים '}
+          {page.map((h, i) => (
+            <span key={h}>
+              {i > 0 && ', '}
+              <bdi dir="ltr" className="font-mono">{h}</bdi>
+            </span>
+          ))}{' '}
+          {page.length === 1 ? 'נחסם' : 'נחסמו'} בבידוד הרשת.{' '}
+          <Link href="/settings/egress" className="font-medium text-primary underline-offset-2 hover:underline">
+            אישור בהגדרות
+          </Link>
+        </>
+      )}
+      {browser.length > 0 && (
+        <span className={cn('opacity-70', page.length > 0 && 'mt-1 block')}>{browserNoiseLine(browser.length)}</span>
+      )}
     </p>
   )
 }

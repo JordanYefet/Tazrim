@@ -19,6 +19,7 @@ const WIPE_ORDER = {
   ManualRecurringSeries: 4,
   TransactionAlias: 5,
   BankCategoryRule: 6,
+  BankTransferRule: 6.5,
   CategoryKeywordRule: 7,
   GenericDescription: 8,
   CategoryMapping: 9,

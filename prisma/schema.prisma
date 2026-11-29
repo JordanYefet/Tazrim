@@ -35,6 +35,9 @@ model Account {
   paidCards              Account[]               @relation("CardPayer")
   createdAt              DateTime                @default(now())
   bankTransactions       BankTransaction[]
+  /// Bank rows marked as a transfer to / from this account
+  transfersIn            BankTransaction[]       @relation("TransferTarget")
+  transferRules          BankTransferRule[]
   creditCardTransactions CreditCardTransaction[]
   uploads                UploadHistory[]
   importProfiles         ImportProfile[]
@@ -63,6 +66,15 @@ model BankTransaction {
   /// Set on this row by hand, so a BankCategoryRule never overwrites it
   categoryManual      Boolean  @default(false)
   ignored             Boolean  @default(false)
+  /// Money moved to or from one of the owner's own accounts (ENG-30): counts like an
+  /// ignored row in every number but stays in the lists. Never both with `ignored`.
+  transfer            Boolean  @default(false)
+  /// The managed account the money went to (a debit) or came from (a credit); null when
+  /// it is an own account Tazrim doesn't manage
+  transferAccountId   String?
+  transferAccount     Account? @relation("TransferTarget", fields: [transferAccountId], references: [id], onDelete: SetNull)
+  /// Set on this row by hand, so a BankTransferRule never overwrites it
+  transferManual      Boolean  @default(false)
   sourceFile          String
 
   // date leads (as before accounts existed) so date-ordered reads keep the same plan and row order
@@ -163,6 +175,23 @@ model BankCategoryRule {
   /// OUT = debits, IN = credits: the same description can be both
   direction           String
   category            String
+
+  @@unique([provider, originalDescription, direction])
+}
+
+/// "Every <description> row going <direction> is a transfer between my own accounts" (ENG-30),
+/// for the bank accounts of one provider. Applied on import, on sync and when the rule is saved,
+/// to rows whose transfer mark was not set by hand. Kept apart from BankCategoryRule: a transfer
+/// has no category, and the target account is not a category.
+model BankTransferRule {
+  id                  String   @id @default(uuid())
+  provider            String
+  originalDescription String
+  /// OUT = debits, IN = credits
+  direction           String
+  /// The managed account the money goes to / comes from; null = an own account not managed here
+  transferAccountId   String?
+  transferAccount     Account? @relation(fields: [transferAccountId], references: [id], onDelete: SetNull)
 
   @@unique([provider, originalDescription, direction])
 }

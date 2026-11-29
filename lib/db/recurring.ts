@@ -1,4 +1,5 @@
 import type { RecurringStatus } from '@prisma/client'
+import { COUNTED_BANK_ROWS } from './bank-counts'
 import { prisma } from './client'
 import { accountWhere, type AccountFilter } from './accounts'
 import { detectRecurring, fromBankRow, fromCardRow } from '../insights/recurring'
@@ -61,7 +62,7 @@ export async function getRecurringSeries(
   const where = { ignored: false, ...accountWhere(params.accountId) }
   const [bankRows, cardRows, overrides, accounts, manualDefs] = await Promise.all([
     prisma.bankTransaction.findMany({
-      where,
+      where: { ...where, ...COUNTED_BANK_ROWS },
       select: { id: true, date: true, description: true, originalDescription: true, debit: true, accountId: true },
     }),
     prisma.creditCardTransaction.findMany({

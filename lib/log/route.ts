@@ -23,7 +23,7 @@ export function routeName(pathname: string): string {
 }
 
 /** Routes that carry logins, passwords or passkey answers: the body is logged as keys only */
-const SENSITIVE = /^\/api\/(?:auth|vault)(?:\/|$)|^\/api\/people\/(?:password|recovery|passkeys)(?:\/|$)|^\/api\/data\/delete-all(?:\/|$)|^\/api\/egress\/approv(?:e|ers)(?:\/|$)|^\/api\/updates\/start(?:\/|$)/
+const SENSITIVE = /^\/api\/(?:auth|vault)(?:\/|$)|^\/api\/people\/(?:password|recovery|passkeys)(?:\/|$)|^\/api\/data\/delete-all(?:\/|$)|^\/api\/backup(?:\/|$)|^\/api\/egress\/approv(?:e|ers)(?:\/|$)|^\/api\/updates\/start(?:\/|$)/
 export const isSensitiveRoute = (pathname: string) => SENSITIVE.test(pathname)
 
 /** The longest a body or an error response is kept, serialised */
@@ -55,11 +55,13 @@ async function readBody(req: Request, sensitive: boolean): Promise<unknown> {
   if (req.method === 'GET' || req.method === 'HEAD' || !req.body) return undefined
   const type = req.headers.get('content-type') ?? ''
   const length = Number(req.headers.get('content-length')) || 0
+  // Decided before cloning: the unread half of a cloned stream is buffered whole (a backup upload is hundreds of MB)
+  if (type.includes('application/octet-stream')) return { contentType: 'application/octet-stream', ...(length ? { bytes: length } : {}) }
+  if (length > (isForm(type) ? MULTIPART_MAX : READ_MAX)) return { contentType: type.split(';')[0], bytes: length }
   const clone = req.clone()
   const finish = (v: unknown) => (sensitive ? maskValues(v) : capped(redactData(v)))
 
   if (isForm(type)) {
-    if (length > MULTIPART_MAX) return { contentType: type.split(';')[0], bytes: length }
     const form = await clone.formData()
     const out: Record<string, unknown> = {}
     for (const [k, v] of form.entries()) {
@@ -67,7 +69,6 @@ async function readBody(req: Request, sensitive: boolean): Promise<unknown> {
     }
     return Object.keys(out).length ? finish(out) : undefined
   }
-  if (length > READ_MAX) return { contentType: type.split(';')[0], bytes: length }
   const text = await clone.text()
   if (!text) return undefined
   if (type.includes('json')) {

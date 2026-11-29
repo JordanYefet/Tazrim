@@ -101,7 +101,12 @@ export function SearchResultList({ results, terms, activeIndex, onNavigate, onHo
                   <span className="tabular-nums">{displayDate(r.date)}</span>
                   {showAccount && <span aria-hidden className="sm:hidden">·</span>}
                   {showAccount && <span className="truncate sm:hidden">{r.accountName}</span>}
-                  {r.category && !categoryInActions && (
+                  {r.transfer && !categoryInActions && (
+                    <span className="rounded-md bg-muted px-1.5 py-0.5 text-[0.6875rem] font-medium text-muted-foreground">
+                      {r.transferLabel}
+                    </span>
+                  )}
+                  {r.category && !r.transfer && !categoryInActions && (
                     <span className="rounded-md bg-secondary px-1.5 py-0.5 text-[0.6875rem] font-medium text-secondary-foreground">
                       {r.category}
                     </span>
@@ -140,10 +145,11 @@ export function SearchResultList({ results, terms, activeIndex, onNavigate, onHo
               <span className="shrink-0 text-end">
                 <span
                   data-money
-                  data-flow={income ? 'in' : undefined}
+                  data-flow={income && !r.transfer ? 'in' : undefined}
                   className={cn(
                     'block text-sm font-semibold tabular-nums',
-                    income && 'text-[hsl(var(--income))]'
+                    // A transfer doesn't count, so its amount is dimmed (ENG-30)
+                    r.transfer ? 'text-muted-foreground' : income && 'text-[hsl(var(--income))]'
                   )}
                 >
                   {/* positive = money out; money in is shown green with a plus */}

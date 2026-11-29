@@ -48,6 +48,18 @@ describe('Squid allowlist', () => {
     for (const p of Object.values(list.providers)) for (const t of p.thirdParty) expect(t.why, t.domain).toBeTruthy()
   })
 
+  it('an optional "verified" note per provider has who, when and well-formed hosts, and never lists a host the provider allows (ENG-143)', () => {
+    for (const [id, p] of Object.entries(loadAllowlist().providers) as [string, { domains: string[]; thirdParty?: { domain: string }[]; verified?: { by: string; on: string; notNeeded: string[] } }][]) {
+      if (!p.verified) continue
+      expect(p.verified.by, id).toBe('sync')
+      expect(p.verified.on, id).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+      const allowed = [...p.domains, ...(p.thirdParty ?? []).map(t => t.domain)]
+      for (const h of p.verified.notNeeded) {
+        expect(h, id).toMatch(/^[a-z0-9.-]+$/)
+        expect(allowed.some(a => covers(a, h)), `${id}: ${h}`).toBe(false)
+      }
+    }
+  })
   it('banks.txt is what allowlist.json renders to (run node scripts/egress-allowlist.mjs)', () => {
     expect(fs.readFileSync(banks, 'utf8')).toBe(render(list))
   })

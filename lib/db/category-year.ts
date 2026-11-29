@@ -4,6 +4,7 @@
  * month they count in (billing month for cards, calendar month for bank rows, as
  * every monthly figure in the app). Ignored rows are left out, as in the totals.
  */
+import { COUNTED_BANK_ROWS } from './bank-counts'
 import { prisma } from './client'
 import { accountWhere } from './accounts'
 import { merchantYear, type CategoryYearRow, type MerchantYear } from '../insights/category-year'
@@ -108,7 +109,7 @@ export async function getCategoryYearRows({
       ? prisma.bankTransaction.findMany({
           where: {
             ...accountWhere(bankIds),
-            ignored: false,
+            ...COUNTED_BANK_ROWS,
             date: yearRange(year),
             category,
             ...(kind === 'INCOME' ? { credit: { gt: 0 } } : { debit: { gt: 0 } }),
@@ -158,7 +159,7 @@ export async function getMerchantYear({ source, id, year }: { source: 'bank' | '
   const rows = await prisma.bankTransaction.findMany({
     where: {
       originalDescription: row.originalDescription,
-      ignored: false,
+      ...COUNTED_BANK_ROWS,
       date: yearRange(year),
       ...(income ? { credit: { gt: 0 } } : { debit: { gt: 0 } }),
     },

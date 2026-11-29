@@ -99,5 +99,19 @@ describe('EgressSettings per provider (ENG-142)', () => {
     expect(out).toMatch(/cdn-two\.example[\s\S]*?כל הספקים/)
     expect(out).toMatch(/captcha\.example\.test[\s\S]*?האפליקציה[\s\S]*?מקס/)
   })
+
+  it('Chrome\'s own refusals collapse into one dimmed line after the page hosts, with nothing to approve (ENG-143)', () => {
+    const at = Date.parse('2030-01-01T00:00:00Z')
+    const out = html({
+      on: true,
+      blocked: [
+        { at, who: 'app', host: 'clients2.google.com', port: 3207, provider: 'max' },
+        { at, who: 'app', host: 'captcha.example.test', port: 3207, provider: 'max' },
+        { at, who: 'app', host: 'update.googleapis.com', port: 3207, provider: 'max' },
+      ],
+    })
+    expect(out).not.toContain('clients2.google.com')
+    expect(out).toMatch(/captcha\.example\.test[\s\S]*?ועוד 2 פניות של הדפדפן עצמו, לא צריך לאשר/)
+  })
 })
 

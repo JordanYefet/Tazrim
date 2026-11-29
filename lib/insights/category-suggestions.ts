@@ -6,6 +6,7 @@
  * category is offered. Never applied without the user's click.
  */
 import { directionOf, isCardPaymentRow } from './bank-categories'
+import { countsInTotals } from './transfer'
 
 /** How far a past row's amount may be from the row's own, as a share of it */
 export const SUGGESTION_TOLERANCE = 0.05
@@ -19,6 +20,8 @@ export interface SuggestionRow {
   credit: number
   category: string | null
   ignored: boolean
+  /** A transfer between own accounts (ENG-30): no category, so no suggestion */
+  transfer?: boolean
 }
 
 export interface CategorySuggestion {
@@ -33,7 +36,7 @@ const keyOf = (row: SuggestionRow) => `${directionOf(row)}|${row.originalDescrip
 
 /** Rows a suggestion is for: uncategorized, shown, and not the card payment */
 export function wantsSuggestion(row: SuggestionRow): boolean {
-  return row.category === null && !row.ignored && !isCardPaymentRow(row)
+  return row.category === null && countsInTotals(row) && !isCardPaymentRow(row)
 }
 
 function pick(target: SuggestionRow, candidates: SuggestionRow[]): CategorySuggestion | null {
@@ -43,7 +46,7 @@ function pick(target: SuggestionRow, candidates: SuggestionRow[]): CategorySugge
   let best: SuggestionRow | null = null
   let bestGap = Infinity
   for (const c of candidates) {
-    if (c.id === target.id || c.category === null || c.ignored) continue
+    if (c.id === target.id || c.category === null || !countsInTotals(c)) continue
     const gap = Math.abs(amountOf(c) - amount)
     if (gap > limit) continue
     if (gap < bestGap || (gap === bestGap && best && c.date > best.date)) {

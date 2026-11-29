@@ -43,6 +43,10 @@ export interface SearchResult {
   /** The issuer's or bank's transaction id (voucher number / אסמכתא), when the file had one */
   reference?: string
   ignored: boolean
+  /** A transfer between own accounts (ENG-30): shown, but counts in no number */
+  transfer?: boolean
+  /** The chip of a transfer ("העברה ← <account>"), in the category chip's place */
+  transferLabel?: string
   /** Name of the manual recurring series that holds the row (ENG-71), computed per read */
   recurringLabel?: string
 }
@@ -396,7 +400,7 @@ export function buildBankWhere(
   const and: object[] = []
   if (f.categories?.length) and.push({ category: { in: f.categories } })
   if (f.uncategorized) {
-    and.push({ category: null })
+    and.push({ category: null }, { transfer: false })
     // The card payment never takes a category, so it isn't missing one
     if (uncategorized?.cardPaymentIds.length) and.push({ id: { notIn: uncategorized.cardPaymentIds } })
   }

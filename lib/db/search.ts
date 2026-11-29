@@ -10,6 +10,7 @@
  * sizes (thousands of rows) that is a few ms, so no new index or migration.
  */
 import { prisma } from './client'
+import { transferLabel } from '../insights/transfer'
 import { manualLabels } from './manual-recurring'
 import { uncategorizedContext } from './uncategorized'
 import {
@@ -100,6 +101,7 @@ export async function searchTransactions(filters: SearchFilters): Promise<Search
         ...(tx.note ? { note: tx.note } : {}),
         ...(tx.reference ? { reference: tx.reference } : {}),
         ignored: tx.ignored,
+        ...(tx.transfer ? { transfer: true, transferLabel: transferLabel(tx, tx.transferAccountId ? names.get(tx.transferAccountId) : null) } : {}),
       })
     ),
     ...cardRows.map(

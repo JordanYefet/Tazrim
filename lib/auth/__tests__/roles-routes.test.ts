@@ -72,6 +72,11 @@ const ADMIN_ONLY: [string, string, unknown?, Record<string, string>?][] = [
   ['egress/approvers/register/finish', 'POST', { code: 'x' }],
   ['data/delete-all/options', 'POST'],
   ['data/delete-all', 'POST', { confirm: 'x' }],
+  ['backup/options', 'POST'],
+  ['backup/copies', 'GET'],
+  ['backup/download', 'POST', {}],
+  ['backup/upload', 'POST'],
+  ['backup/restore', 'POST', { id: 'x' }],
   ['vault/reset', 'POST'],
   ['vault/recovery-key', 'POST'],
 ]

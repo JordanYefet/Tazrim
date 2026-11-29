@@ -1,4 +1,5 @@
 import { prisma } from './client'
+import { COUNTED_BANK_ROWS } from './bank-counts'
 import {
   suggestCategories,
   wantsSuggestion,
@@ -15,7 +16,7 @@ export async function getCategorySuggestions(rows: SuggestionRow[]): Promise<Map
   const descriptions = [...new Set(rows.filter(wantsSuggestion).map(r => r.originalDescription))]
   if (descriptions.length === 0) return new Map()
   const candidates = await prisma.bankTransaction.findMany({
-    where: { originalDescription: { in: descriptions }, category: { not: null }, ignored: false },
+    where: { originalDescription: { in: descriptions }, category: { not: null }, ...COUNTED_BANK_ROWS },
     select: {
       id: true,
       date: true,
@@ -25,6 +26,7 @@ export async function getCategorySuggestions(rows: SuggestionRow[]): Promise<Map
       credit: true,
       category: true,
       ignored: true,
+      transfer: true,
     },
   })
   return suggestCategories(rows, candidates)
