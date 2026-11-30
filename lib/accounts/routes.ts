@@ -50,11 +50,11 @@ export function legacyAccountRedirect(
 }
 
 /**
- * Settings → accounts (it used to be /accounts).
+ * Settings → Data → accounts (it used to be /accounts).
  * Every param is kept, so `/accounts?new=card` still opens the add form.
  */
 export function settingsAccountsHref(params: QueryInput): string {
-  return withQuery('/settings/accounts', params)
+  return `${withQuery('/settings/data', params)}#accounts`
 }
 
 /**

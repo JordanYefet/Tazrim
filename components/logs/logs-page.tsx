@@ -105,7 +105,7 @@ export function LogsPage() {
   return (
     <div className="page-in mx-auto flex min-w-0 max-w-7xl flex-col gap-4 md:h-[calc(100dvh-8.5rem)] md:min-h-[480px]">
       <Link
-        href="/settings/debug"
+        href="/settings/advanced#debug"
         className="-ms-2 inline-flex min-h-11 w-fit items-center rounded-lg pe-3 ps-2 text-sm font-medium text-primary hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         → דיבאג

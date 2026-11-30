@@ -16,10 +16,10 @@ export const metadata: Metadata = { title: 'עדכון · תזרים' }
  */
 export default async function UpdatingPage({ searchParams }: { searchParams: Promise<{ start?: string | string[]; compose?: string | string[] }> }) {
   // The read-only demo has no updates to follow
-  if (isReadOnly()) redirect('/settings/updates')
+  if (isReadOnly()) redirect('/settings/general#updates')
   const { start, compose } = await searchParams
   const view = await getUpdateView()
   const started = typeof start === 'string' ? start : undefined
-  if (!view.job && started === undefined) redirect('/settings/updates')
+  if (!view.job && started === undefined) redirect('/settings/general#updates')
   return <UpdatingScreen initial={view} start={started} compose={compose === '1'} />
 }

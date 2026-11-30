@@ -10,7 +10,7 @@
 import fs from 'node:fs'
 import { squidLogPath } from './config'
 import { MAIN_PORT, providerOfPort } from './provider-ports'
-import type { Denied } from './types'
+import type { Denied, SquidLine } from './types'
 
 /** Only the end of the log is read */
 export const TAIL_BYTES = 512 * 1024
@@ -48,6 +48,34 @@ export function parseDenied(line: string): Denied | null {
   const port = /^\d{1,5}$/.test(f[10] ?? '') ? Number(f[10]) : undefined
   const provider = port === undefined ? null : providerOfPort(port)
   return { at: Math.round(time * 1000), who: whoIs(f[2]), host, ...(port !== undefined ? { port } : {}), ...(provider ? { provider } : {}) }
+}
+
+/** One log line of any outcome (allowed TCP_TUNNEL/200, refused TCP_DENIED/403, ...), or null when it is malformed */
+export function parseLine(line: string): SquidLine | null {
+  const f = line.trim().split(/\s+/)
+  if (f.length < 7 || !/^[A-Z_]+\/\d{3}$/.test(f[3])) return null
+  const time = Number(f[0])
+  const host = hostOf(f[5], f[6])
+  if (!Number.isFinite(time) || !host) return null
+  const port = /^\d{1,5}$/.test(f[10] ?? '') ? Number(f[10]) : undefined
+  const provider = port === undefined ? null : providerOfPort(port)
+  return { at: Math.round(time * 1000), who: whoIs(f[2]), status: f[3], host, ...(port !== undefined ? { port } : {}), ...(provider ? { provider } : {}) }
+}
+
+/** The last `limit` lines of any status in `text`, newest first */
+export function parseRecentLines(text: string, limit = 6): SquidLine[] {
+  const out: SquidLine[] = []
+  const lines = text.split('\n')
+  for (let i = lines.length - 1; i >= 0 && out.length < limit; i--) {
+    const l = parseLine(lines[i])
+    if (l) out.push(l)
+  }
+  return out.sort((a, b) => b.at - a.at)
+}
+
+/** The last requests through the proxy, newest first (the topology map's log) */
+export function recentLines(limit = 6, file = squidLogPath()): SquidLine[] {
+  return parseRecentLines(readTail(file), limit)
 }
 
 /** Every refusal in `text`, newest first, at most `limit` */

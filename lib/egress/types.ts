@@ -40,6 +40,18 @@ export interface Denied {
   provider?: string
 }
 
+/** A line of Squid's log of any outcome (allowed or refused), for the live topology map */
+export interface SquidLine {
+  /** ms since epoch */
+  at: number
+  who: 'app' | 'updater' | 'other'
+  /** Squid's result code and HTTP status, e.g. TCP_TUNNEL/200 or TCP_DENIED/403 */
+  status: string
+  host: string
+  port?: number
+  provider?: string
+}
+
 export interface EgressJob {
   id: string
   state: 'running' | 'done' | 'failed'

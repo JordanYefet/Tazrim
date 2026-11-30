@@ -152,7 +152,7 @@ export function VaultSettings({ isAdmin = true }: { isAdmin?: boolean }) {
 
       {vault.exists && (
         <>
-          <Link href="/settings/accounts" className="flex min-h-14 items-center gap-3.5 rounded-2xl surface px-4 py-2.5 transition-colors hover:bg-muted/40 md:px-5">
+          <Link href="/settings/data#accounts" className="flex min-h-14 items-center gap-3.5 rounded-2xl surface px-4 py-2.5 transition-colors hover:bg-muted/40 md:px-5">
             <RowIcon icon={CreditCard} />
             <span className="min-w-0 flex-1">
               <span className="block text-[0.9375rem] font-medium">
@@ -301,7 +301,7 @@ export function VaultSettings({ isAdmin = true }: { isAdmin?: boolean }) {
 function Heading() {
   return (
     <div className="space-y-1">
-      <h1 className="text-2xl font-semibold tracking-tight">כספת</h1>
+      <h2 className="text-xl font-semibold tracking-tight">כספת</h2>
       <p className="max-w-[62ch] text-sm text-muted-foreground text-pretty">
         שומרת מוצפנים את פרטי הכניסה של החשבונות המסונכרנים, ורק מפתח (Face ID, Touch ID), סיסמה שהופעלה לכך או מפתח השחזור פותחים אותה. הכספת ננעלת לבד.
       </p>
