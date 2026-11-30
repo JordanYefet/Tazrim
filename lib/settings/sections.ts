@@ -32,6 +32,7 @@ export type SettingsSectionId =
   | 'import-profiles'
   | 'people'
   | 'vault'
+  | 'topology'
   | 'network'
   | 'egress'
   | 'debug'
@@ -42,7 +43,7 @@ export const GROUP_SECTIONS: Record<SettingsGroup, readonly SettingsSectionId[]>
   general: ['appearance', 'accessibility', 'general', 'updates'],
   data: ['accounts', 'backup', 'projection', 'import-profiles'],
   access: ['people', 'vault'],
-  advanced: ['network', 'egress', 'debug', 'danger'],
+  advanced: ['topology', 'network', 'egress', 'debug', 'danger'],
 }
 
 export interface SettingsMode {
@@ -58,6 +59,7 @@ export function sectionVisible(id: SettingsSectionId, mode: SettingsMode): boole
     case 'general':
     case 'updates':
     case 'backup':
+    case 'topology':
     case 'network':
     case 'egress':
     case 'debug':

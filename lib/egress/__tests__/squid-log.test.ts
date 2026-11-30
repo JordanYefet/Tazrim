@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { TAIL_BYTES, blockedDuring, hostOf, parseDenied, parseDeniedLines, readTail, recentDenied, whoIs } from '../squid-log'
+import { TAIL_BYTES, blockedDuring, hostOf, parseDenied, parseLine, parseRecentLines, recentLines, parseDeniedLines, readTail, recentDenied, whoIs } from '../squid-log'
 
 const line = (t: number, client: string, code: string, method: string, url: string) => `${t.toFixed(3)}     12 ${client} ${code} 3922 ${method} ${url} - HIER_NONE/- text/html`
 const T = 1_790_000_000
@@ -128,3 +128,31 @@ describe('the port a line ends with (ENG-142)', () => {
   })
 })
 
+
+describe('recent lines of any status (topology map)', () => {
+  it('reads an allowed tunnel and a refusal, with the port and its provider', () => {
+    const ok = `${T}.100 5 172.31.1.5 TCP_TUNNEL/200 3922 CONNECT online.bank-a.example:443 - HIER_DIRECT/203.0.113.9 - 3201`
+    expect(parseLine(ok)).toMatchObject({ at: T * 1000 + 100, who: 'app', status: 'TCP_TUNNEL/200', host: 'online.bank-a.example', port: 3201 })
+    expect(parseLine(line(T, '172.31.2.9', 'TCP_DENIED/403', 'CONNECT', 'ads.example.test:443'))).toEqual({ at: T * 1000, who: 'updater', status: 'TCP_DENIED/403', host: 'ads.example.test' })
+  })
+  it('skips malformed lines', () => {
+    expect(parseLine('')).toBeNull()
+    expect(parseLine('garbage with enough fields to try to parse it ok')).toBeNull()
+    expect(parseLine(line(NaN, '172.31.1.5', 'TCP_TUNNEL/200', 'CONNECT', 'x.example.test:443'))).toBeNull()
+  })
+  it('newest first, limited, mixing statuses', () => {
+    const text = [
+      line(T + 1, '172.31.1.5', 'TCP_TUNNEL/200', 'CONNECT', 'a.example.test:443'),
+      line(T + 2, '172.31.1.5', 'TCP_DENIED/403', 'CONNECT', 'b.example.test:443'),
+      'junk',
+      line(T + 3, '172.31.3.9', 'TCP_TUNNEL/200', 'CONNECT', 'c.example.test:443'),
+    ].join('\n')
+    expect(parseRecentLines(text, 2).map(l => l.host)).toEqual(['c.example.test', 'b.example.test'])
+    expect(parseRecentLines(text).map(l => l.who)).toEqual(['other', 'app', 'app'])
+  })
+  it('reads the tail of a file; an unreadable file is empty', () => {
+    fs.writeFileSync(file, line(T, '172.31.1.5', 'TCP_TUNNEL/200', 'CONNECT', 'a.example.test:443') + '\n')
+    expect(recentLines(6, file)).toHaveLength(1)
+    expect(recentLines(6, path.join(dir, 'missing.log'))).toEqual([])
+  })
+})
