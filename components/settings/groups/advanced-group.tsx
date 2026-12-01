@@ -5,6 +5,7 @@ import { DangerZone } from '@/components/settings/danger-zone'
 import { DebugSettings } from '@/components/settings/debug-settings'
 import { NetworkSettings } from '@/components/settings/network-settings'
 import { SettingsBlock } from '@/components/settings/settings-block'
+import { SigninSettings } from '@/components/settings/signin-settings'
 import { TopologyMap } from '@/components/settings/topology/topology-map'
 import { isAuthRequired } from '@/lib/auth/config'
 import { currentSession, viewerIsAdmin } from '@/lib/auth/http'
@@ -15,13 +16,14 @@ import { getInstallView } from '@/lib/install/config'
 import { getNetworkInfo } from '@/lib/install/network'
 import { mayUseLogs } from '@/lib/log/access'
 import { getShowBrowser, inDocker } from '@/lib/log/browser-flag'
+import { getAppSettingsView } from '@/lib/settings/app-settings'
 import { settingsMode } from '@/lib/settings/mode'
 import { visibleSections } from '@/lib/settings/sections'
 import { loadTopology } from '@/lib/topology/server'
 
 const QUIET = 'surface rounded-2xl p-5 text-sm text-muted-foreground text-pretty'
 
-/** Settings → Advanced: phones and network, network isolation, debug, and the danger zone last (each was a page) */
+/** Settings → Advanced: the live map, phones and network, network isolation, sign-in, debug, and the danger zone last */
 export async function AdvancedGroup() {
   const show = new Set(visibleSections('advanced', settingsMode()))
   const auth = isAuthRequired()
@@ -29,10 +31,11 @@ export async function AdvancedGroup() {
   const admin = await viewerIsAdmin()
   const session = auth ? await currentSession() : null
   const egressAllowed = show.has('egress') && mayUseEgress(requestHeaders)
-  const [topology, network, egress, hasPassword] = await Promise.all([
+  const [topology, network, egress, signinView, hasPassword] = await Promise.all([
     show.has('topology') ? loadTopology(mayUseEgress(requestHeaders)).catch(() => null) : null,
     show.has('network') ? Promise.all([getInstallView(), getNetworkInfo()]) : null,
     egressAllowed ? getEgressView().catch(() => null) : null,
+    show.has('signin') ? getAppSettingsView() : null,
     session ? hasOwnPassword(session.personId) : false,
   ])
   const logsAllowed = show.has('debug') && mayUseLogs(requestHeaders)
@@ -66,6 +69,13 @@ export async function AdvancedGroup() {
                 : `${auth ? 'בידוד הרשת זמין רק למי שמחובר.' : 'בידוד הרשת זמין רק מהמחשב שהאפליקציה רצה עליו.'} אפשר לפתוח את האפליקציה משם, או להפעיל כניסה עם מפתח.`}
             </p>
           )}
+        </SettingsBlock>
+      )}
+      {signinView && (
+        <SettingsBlock id="signin" title="כניסה" description="מאילו כתובות אפשר להיכנס, ואיך סיסמאות עוברות ברשת.">
+          <AdminOnly admin={admin}>
+            <SigninSettings view={signinView} />
+          </AdminOnly>
         </SettingsBlock>
       )}
       {show.has('debug') && (

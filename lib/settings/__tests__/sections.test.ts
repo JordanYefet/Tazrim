@@ -18,7 +18,7 @@ describe('tabs by mode', () => {
   })
   it('the danger zone is last', () => {
     const adv = visibleSections('advanced', { readOnly: false, auth: true })
-    expect(adv).toEqual(['topology', 'network', 'egress', 'debug', 'danger'])
+    expect(adv).toEqual(['topology', 'network', 'egress', 'signin', 'debug', 'danger'])
   })
 })
 
