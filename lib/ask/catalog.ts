@@ -3,6 +3,7 @@ import { prisma } from '@/lib/db/client'
 import { listAccounts } from '@/lib/db/accounts'
 import { getCategories } from '@/lib/db/categories'
 import { ymd } from './rows'
+import { accountLabel } from './redact'
 
 export interface AccountInfo {
   name: string
@@ -35,7 +36,7 @@ export async function listAccountsTool(): Promise<{ accounts: AccountInfo[]; not
       const s = span.get(a.id)
       const last = sync.get(a.id)
       return {
-        name: a.displayName,
+        name: accountLabel({ displayName: a.displayName, cardLastFour: a.cardLastFour, kind: a.kind === 'BANK' ? 'BANK' : 'CREDIT_CARD' }),
         kind: a.kind === 'BANK' ? 'bank' : 'card',
         dataFrom: s?.from ? ymd(s.from) : null,
         dataTo: s?.to ? ymd(s.to) : null,

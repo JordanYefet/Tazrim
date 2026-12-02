@@ -43,6 +43,7 @@ beforeAll(async () => {
   db = createTestDb()
   db.exec(`
 INSERT INTO "Account" ("id","kind","provider","displayName","createdAt") VALUES ('acct_bank2','BANK','leumi','Second bank',1900000000000);
+INSERT INTO "Account" ("id","kind","provider","displayName","cardLastFour","createdAt") VALUES ('acct_c4321','CREDIT_CARD','max','MAX 4321','4321',1900000000002);
 INSERT INTO "Account" ("id","kind","provider","displayName","createdAt","archived") VALUES ('acct_old','BANK','leumi','Old bank',1900000000001,1);
 `)
   usePrismaOn(db)
@@ -177,6 +178,8 @@ describe('tools', () => {
     const main = accounts.accounts.find(a => a.name === 'בנק לאומי')
     expect(main).toMatchObject({ kind: 'bank', dataFrom: '2030-01-01', dataTo: '2030-03-04', archived: false })
     expect(JSON.stringify(accounts)).not.toContain('1234')
+    expect(JSON.stringify(accounts)).not.toContain('4321')
+    expect(names).toContain('MAX')
     const cats = await catalog.listCategoriesTool()
     expect(Array.isArray(cats.categories)).toBe(true)
     expect(cats.notes).toBeDefined()

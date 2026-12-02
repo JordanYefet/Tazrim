@@ -121,5 +121,6 @@ describe('periodNotes', () => {
     expect(n.find(x => x.includes('Main bank'))).toContain('2030-02')
     expect(n.find(x => x.includes('2030-09'))).toBeUndefined()
     expect(n.some(x => x.includes('Card'))).toBe(false)
+    expect(periodNotes({ from: '2030-01', to: '2030-03' }, data, missing, 'cards').some(x => x.includes('Main bank'))).toBe(false)
   })
 })

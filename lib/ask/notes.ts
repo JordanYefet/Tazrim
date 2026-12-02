@@ -1,5 +1,6 @@
 import type { MissingStatement } from '@/lib/db/missing-statements'
 import { fromAgorot, monthsBetween, monthIndex, type AskRows, type MonthRange, type Scope } from './types'
+import { accountLabel } from './redact'
 import { monthBuckets } from './totals'
 
 const shekels = (agorot: number) => {
@@ -25,9 +26,11 @@ export function periodNotes(range: MonthRange, rows: AskRows, missing: MissingSt
     else if (monthIndex(range.to) > monthIndex(lastMonth)) notes.push(`No data after ${last}`)
   }
 
+  const kinds = scope === 'bank' ? ['BANK'] : scope === 'cards' ? ['CREDIT_CARD'] : ['BANK', 'CREDIT_CARD']
   for (const m of missing) {
+    if (!kinds.includes(m.kind)) continue
     const hit = m.months.filter(x => x >= range.from && x <= range.to)
-    if (hit.length) notes.push(`${m.displayName} has no statement for ${hit.join(', ')}`)
+    if (hit.length) notes.push(`${accountLabel({ displayName: m.displayName, kind: m.kind })} has no statement for ${hit.join(', ')}`)
   }
 
   if (scope === 'all') {
