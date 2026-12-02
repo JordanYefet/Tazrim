@@ -289,6 +289,16 @@ describe('options and approve', () => {
     }
     expect((await approve(approveBody(clientId, { password: 'correct horse 42' }))).status).toBe(200)
   })
+  it("the approve card's real request shape (jsonPost) is accepted by options and approve", async () => {
+    const { jsonPost } = await import('@/components/ask/json-post')
+    await signInAs('admin')
+    const clientId = await newClient()
+    const asRequest = (path: string, init: RequestInit) => new Request(`http://localhost:3000${path}`, { ...init, headers: { ...H, ...(init.headers as Record<string, string>) } })
+    const opt = await r.options.POST(asRequest('/api/mcp/oauth/options', jsonPost({})))
+    expect(opt.status).toBe(200)
+    const app = await r.approve.POST(asRequest('/api/mcp/oauth/approve', jsonPost(approveBody(clientId, { password: 'correct horse 42' }))))
+    expect(app.status).toBe(200)
+  })
   it('a member gets 403 ADMIN_ONLY, signed out 401', async () => {
     const clientId = await newClient()
     expect((await approve(approveBody(clientId, { password: 'member pass 42' }))).status).toBe(401)

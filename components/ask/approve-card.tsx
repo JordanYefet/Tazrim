@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils/cn'
 import { inputClass } from '@/components/accounts/add-account-form'
 import { BrandMark } from '@/components/auth/auth-shell'
 import { answerChallenge, passkeyBlocker } from '@/components/auth/passkey-client'
+import { jsonPost } from './json-post'
 import { card, errorText, ghostButton, primaryButton } from '@/components/auth/ui'
 
 type Request = {
@@ -43,17 +44,13 @@ export function ApproveCard({ clientName, request, hasPassword }: { clientName: 
       if (withPassword) {
         proof = { password }
       } else {
-        const res = await fetch('/api/mcp/oauth/options', { method: 'POST' })
+        const res = await fetch('/api/mcp/oauth/options', jsonPost({}))
         const data = await res.json().catch(() => ({}))
         if (!res.ok) throw new Error(data.error ?? 'משהו השתבש. נסו שוב')
         if (!data.passkey) throw new Error('אין לך מפתח. אשרו עם הסיסמה שלך')
         proof = { flowId: data.passkey.flowId, response: await answerChallenge(data.passkey.options) }
       }
-      const res = await fetch('/api/mcp/oauth/approve', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...request, ...proof }),
-      })
+      const res = await fetch('/api/mcp/oauth/approve', jsonPost({ ...request, ...proof }))
       const data = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(data.error ?? 'משהו השתבש. נסו שוב')
       window.location.assign(data.redirect)
