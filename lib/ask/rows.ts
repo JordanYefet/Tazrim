@@ -16,6 +16,12 @@ function bounds(range: MonthRange) {
   return { gte: new Date(fy, fm - 1, 1), lt: new Date(ty, tm, 1) }
 }
 
+/** The card last fours of every account (archived too), to keep out of descriptions */
+export async function cardLastFours(): Promise<string[]> {
+  const rows = await prisma.account.findMany({ where: { cardLastFour: { not: null } }, select: { cardLastFour: true } })
+  return rows.map(r => r.cardLastFour).filter((x): x is string => !!x)
+}
+
 /**
  * Counted rows of the non-archived accounts (as `getYearSummary`): bank rows by `date`, card rows by
  * `billingDate`, ignored rows and transfers left out. The data dates cover the whole database.
@@ -27,7 +33,7 @@ export async function loadRows(range: MonthRange): Promise<AskRows> {
   const bankScope = { accountId: { in: bankIds }, ...COUNTED_BANK_ROWS }
   const cardScope = { accountId: { in: cardIds }, ignored: false }
 
-  const [bank, cards, bankSpan, cardSpan] = await Promise.all([
+  const [bank, cards, bankSpan, cardSpan, lastFours] = await Promise.all([
     prisma.bankTransaction.findMany({
       where: { ...bankScope, date: when },
       select: { id: true, accountId: true, date: true, debit: true, credit: true, category: true, description: true, originalDescription: true },
@@ -43,6 +49,7 @@ export async function loadRows(range: MonthRange): Promise<AskRows> {
     }),
     prisma.bankTransaction.aggregate({ where: bankScope, _min: { date: true }, _max: { date: true } }),
     prisma.creditCardTransaction.aggregate({ where: cardScope, _min: { transactionDate: true }, _max: { transactionDate: true } }),
+    cardLastFours(),
   ])
 
   const dates = [bankSpan._min.date, cardSpan._min.transactionDate, bankSpan._max.date, cardSpan._max.transactionDate]
@@ -73,5 +80,6 @@ export async function loadRows(range: MonthRange): Promise<AskRows> {
     })),
     latestDataDate: latest ? ymd(latest) : null,
     earliestDataDate: earliest ? ymd(earliest) : null,
+    lastFours,
   }
 }

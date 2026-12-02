@@ -55,6 +55,8 @@ export interface AskRows {
   /** Latest / earliest date of any counted row of an active account (whole database, not just the range) */
   latestDataDate: string | null
   earliestDataDate: string | null
+  /** The cardLastFour of every account: stripped from descriptions and merchant names that leave */
+  lastFours?: string[]
 }
 
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/

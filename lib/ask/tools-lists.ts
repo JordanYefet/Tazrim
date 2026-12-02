@@ -5,7 +5,7 @@ import { MAX_LIMIT } from '@/lib/search/query'
 import { getRecurringSeries } from '@/lib/db/recurring'
 import { getUnusualTransactions, latestTransactionDate } from '@/lib/db/unusual'
 import type { UnusualFlag } from '@/lib/insights/unusual'
-import { accountLabel, maskLongNumbers } from './redact'
+import { accountLabel, maskCardDigits, maskLongNumbers } from './redact'
 import { AskInputError, fromAgorot, toAgorot } from './types'
 
 export const SEARCH_DEFAULT_LIMIT = 50
@@ -39,12 +39,16 @@ interface AccountInfo {
   id: string
   displayName: string
   label: string
+  cardLastFour: string | null
 }
 
 async function loadAccounts(): Promise<AccountInfo[]> {
   const accounts = await listAccounts({ includeArchived: true })
-  return accounts.map(a => ({ id: a.id, displayName: a.displayName, label: accountLabel({ displayName: a.displayName, cardLastFour: a.cardLastFour, kind: a.kind === 'CREDIT_CARD' ? 'CREDIT_CARD' : 'BANK' }) }))
+  return accounts.map(a => ({ id: a.id, displayName: a.displayName, label: accountLabel({ displayName: a.displayName, cardLastFour: a.cardLastFour, kind: a.kind === 'CREDIT_CARD' ? 'CREDIT_CARD' : 'BANK' }), cardLastFour: a.cardLastFour }))
 }
+
+/** A description or merchant name as it leaves: the cards' last fours and long numbers masked */
+const tidy = (text: string, accounts: AccountInfo[]) => maskLongNumbers(maskCardDigits(text, accounts.map(a => a.cardLastFour).filter((x): x is string => !!x)))
 
 const norm = (s: string) => s.trim().toLowerCase()
 
@@ -107,7 +111,7 @@ export async function searchTransactionsTool(input: SearchTransactionsInput) {
   const rows = page.results.map(r => ({
     date: r.date,
     account: labels.get(r.accountId) ?? '',
-    description: maskLongNumbers(r.description),
+    description: tidy(r.description, accounts),
     amount: money(r.amount),
     category: r.category ?? null,
     source: r.source,
@@ -129,7 +133,7 @@ export async function listRecurringTool(input: { include_inactive?: boolean }) {
       return {
         monthly: s.monthlyAmount,
         item: {
-          name: maskLongNumbers(s.name),
+          name: tidy(s.name, accounts),
           source: s.source,
           account: s.accountId ? (labels.get(s.accountId) ?? null) : null,
           category: s.category,
@@ -197,7 +201,7 @@ export async function listUnusualTool(input: { from?: string; to?: string }) {
   const rows = flagged.slice(0, UNUSUAL_CAP).map(u => ({
     date: u.date,
     account: u.accountId ? (labels.get(u.accountId) ?? '') : '',
-    description: maskLongNumbers(u.description),
+    description: tidy(u.description, accounts),
     amount: money(u.amount),
     category: u.category,
     reasons: u.flags.map(reasonOf),

@@ -8,7 +8,7 @@
  */
 import { CARD_ITEM_NAME } from '@/lib/insights/projection'
 import { categoryTotals } from './totals'
-import { maskLongNumbers } from './redact'
+import { maskCardDigits, maskLongNumbers } from './redact'
 import { fromAgorot, monthIndex, toAgorot, type AskRows, type MonthRange, type Scope } from './types'
 
 export const CARD_REMAINDER_MERCHANT = 'תשלום כרטיס ללא פירוט'
@@ -141,7 +141,7 @@ export function comparePeriods(
     let best = ''
     let n = 0
     for (const [d, c] of spellings.get(key) ?? []) if (c > n) { best = d; n = c }
-    return maskLongNumbers(best || key)
+    return maskLongNumbers(maskCardDigits(best || key, rows.lastFours ?? []))
   }
 
   const names = new Set([...catA.keys(), ...catB.keys()])

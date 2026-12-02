@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { accountLabel, maskLongNumbers } from '../redact'
+import { accountLabel, maskCardDigits, maskLongNumbers } from '../redact'
 
 describe('accountLabel', () => {
   it('removes the card last four', () => {
@@ -32,5 +32,31 @@ describe('maskLongNumbers', () => {
       expect(maskLongNumbers(t)).toBe(t)
     }
     expect(maskLongNumbers('חשבון 123456789')).toBe('חשבון ••••')
+  })
+})
+
+describe('maskLongNumbers: card numbers in space-separated groups', () => {
+  it('masks groups of 3+ digits that total 12 or more', () => {
+    expect(maskLongNumbers('חיוב 4580 1234 5678 9012 בחנות')).toBe('חיוב •••• בחנות')
+    expect(maskLongNumbers('4580 123 4567 8901')).toBe('••••')
+    expect(maskLongNumbers('CARD 123 456 789 012')).toBe('CARD ••••')
+  })
+  it('leaves dates, short groups and a last four alone', () => {
+    for (const t of ['12 34 56', '15 01 2030', 'SHOP 1234 5678', 'שולם 123 456 789', 'תשלום 4580 לחנות']) expect(maskLongNumbers(t)).toBe(t)
+  })
+})
+
+describe('maskCardDigits', () => {
+  it('removes a known last four that stands alone, in any position', () => {
+    expect(maskCardDigits('SHOPCO 4321', ['4321'])).toBe('SHOPCO')
+    expect(maskCardDigits('4321 SHOPCO', ['4321'])).toBe('SHOPCO')
+    expect(maskCardDigits('SHOPCO *4321 TLV', ['4321'])).toBe('SHOPCO TLV')
+    expect(maskCardDigits('SHOPCO 4321 1111', ['4321', '1111'])).toBe('SHOPCO')
+  })
+  it('leaves longer numbers, other numbers and text alone', () => {
+    expect(maskCardDigits('SHOP 43210', ['4321'])).toBe('SHOP 43210')
+    expect(maskCardDigits('SHOP 9999', ['4321'])).toBe('SHOP 9999')
+    expect(maskCardDigits('ref-4321x', ['4321'])).toBe('ref-4321x')
+    expect(maskCardDigits('SHOPCO 4321', [])).toBe('SHOPCO 4321')
   })
 })

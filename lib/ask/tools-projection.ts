@@ -12,7 +12,8 @@ import {
   type ProjectionAdjustments,
   type ProjectionInput,
 } from '@/lib/insights/projection'
-import { maskLongNumbers } from './redact'
+import { maskCardDigits, maskLongNumbers } from './redact'
+import { cardLastFours } from './rows'
 import { assertDate } from './tools-lists'
 import { AskInputError, assertMonth, fromAgorot, monthIndex, toAgorot } from './types'
 
@@ -82,7 +83,8 @@ function seriesMonthsSeen(input: ProjectionInput, ids: string[], from: string, t
   return [...months].filter(m => m >= from && m <= to).length
 }
 
-function sourcesOf(input: ProjectionInput, p: Ready): Source[] {
+function sourcesOf(input: ProjectionInput, p: Ready, lastFours: string[] = []): Source[] {
+  const tidy = (text: string) => maskLongNumbers(maskCardDigits(text, lastFours))
   const window = p.window
   const byKey = new Map(input.series.map(s => [`series:${s.key}`, s]))
   const out: Source[] = p.items.map(i => {
@@ -92,7 +94,7 @@ function sourcesOf(input: ProjectionInput, p: Ready): Source[] {
     else if (i.key.startsWith('series:')) monthsSeen = seriesMonthsSeen(input, byKey.get(i.key)?.transactionIds ?? [], window.from, window.to)
     return {
       key: i.key,
-      name: maskLongNumbers(i.name),
+      name: tidy(i.name),
       kind: i.kind,
       direction: i.direction,
       monthlyAmount: money(i.monthlyAmount),
@@ -135,7 +137,8 @@ export async function getProjectionTool(opts: ToolOptions = {}) {
   if ('insufficient' in base) return base
   const { input, p } = base
   const window = p.window
-  const all = sourcesOf(input, p).sort((a, b) => b.monthlyAmount - a.monthlyAmount)
+  const lastFours = await cardLastFours()
+  const all = sourcesOf(input, p, lastFours).sort((a, b) => b.monthlyAmount - a.monthlyAmount)
   // The cap never cuts an income source or one seen in only some of the window months: those are what the user is asked about
   const mustKeep = (s: Source) => s.direction === 'in' || (s.monthsSeen !== null && s.monthsSeen < s.windowMonths - 2)
   const room = Math.max(0, SOURCES_CAP - all.filter(mustKeep).length)
@@ -144,7 +147,7 @@ export async function getProjectionTool(opts: ToolOptions = {}) {
   const recurringAll = projectedSeries(input.series)
   const recurring = recurringAll.slice(0, RECURRING_CAP).map(s => ({
     key: `series:${s.key}`,
-    name: maskLongNumbers(s.name),
+    name: maskLongNumbers(maskCardDigits(s.name, lastFours)),
     cadence: s.cadence,
     monthlyAmount: money(s.monthlyAmount),
     nextDate: s.nextDate,

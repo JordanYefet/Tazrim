@@ -22,7 +22,22 @@ const isDate = (m: string) => {
   return /^\d{1,2}$/.test(a) && /^\d{1,2}$/.test(b) && /^(\d{2}|\d{4})$/.test(c) && inRange(a, 31) && inRange(b, 12)
 }
 
-/** Replaces every number of 6+ digits (groups joined by '-') with '••••'; dates stay readable. */
+/**
+ * Replaces every number of 6+ digits (groups joined by '-') with '••••'; dates stay readable.
+ * Space-separated groups of 3+ digits that total 12 or more (a card number: "4580 1234 5678 9012") go too.
+ */
 export function maskLongNumbers(text: string): string {
-  return text.replace(/\d+(?:-\d+)*/g, m => (!isDate(m) && m.replace(/\D/g, '').length >= 6 ? '••••' : m))
+  return text
+    .replace(/\d{3,}(?: \d{3,})+/g, m => (m.replace(/\D/g, '').length >= 12 ? '••••' : m))
+    .replace(/\d+(?:-\d+)*/g, m => (!isDate(m) && m.replace(/\D/g, '').length >= 6 ? '••••' : m))
+}
+
+/** Removes each known card last four that stands alone (not part of a longer number or word), with a leading * or •. */
+export function maskCardDigits(text: string, lastFours: string[]): string {
+  let out = text
+  for (const four of new Set(lastFours)) {
+    if (!/^\d{4}$/.test(four)) continue
+    out = out.replace(new RegExp(`[*•]*(?<![\\p{L}\\p{N}])${four}(?![\\p{L}\\p{N}])`, 'gu'), '')
+  }
+  return out === text ? text : out.replace(/\s+/g, ' ').trim()
 }
