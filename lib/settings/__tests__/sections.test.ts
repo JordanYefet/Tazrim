@@ -16,9 +16,13 @@ describe('tabs by mode', () => {
     expect(visibleSections('data', demo)).toEqual(['accounts', 'projection', 'import-profiles'])
     expect(visibleSections('advanced', demo)).toEqual(['danger'])
   })
+  it('the AI assistant section follows sign-in, and the demo hides it', () => {
+    expect(visibleSections('advanced', { readOnly: false, auth: false })).toContain('ask')
+    expect(visibleSections('advanced', { readOnly: true, auth: false })).not.toContain('ask')
+  })
   it('the danger zone is last', () => {
     const adv = visibleSections('advanced', { readOnly: false, auth: true })
-    expect(adv).toEqual(['topology', 'network', 'egress', 'signin', 'debug', 'danger'])
+    expect(adv).toEqual(['topology', 'network', 'egress', 'signin', 'ask', 'debug', 'danger'])
   })
 })
 
