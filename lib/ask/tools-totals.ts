@@ -3,7 +3,8 @@ import { getMissingStatements } from '@/lib/db/missing-statements'
 import { loadRows } from './rows'
 import { categoryTotals, monthTotals } from './totals'
 import { periodNotes } from './notes'
-import { AskInputError, assertRange, assertScope, fromAgorot, monthsBetween, type MonthRange, type Scope } from './types'
+import { comparePeriods } from './compare'
+import { AskInputError, assertRange, assertScope, fromAgorot, monthIndex, monthFromIndex, MAX_RANGE_MONTHS, monthsBetween, type MonthRange, type Scope } from './types'
 
 export const CATEGORY_CAP = 40
 export const OTHER_CATEGORY = 'אחר'
@@ -120,4 +121,34 @@ export async function spendingByCategoryTool(input: SpendingByCategoryInput) {
     truncated,
     notes: unique(notes),
   }
+}
+
+export interface ComparePeriodsInput {
+  a_from: string
+  a_to: string
+  b_from: string
+  b_to: string
+  scope: Scope
+  kind?: 'expense' | 'income'
+}
+
+export async function comparePeriodsTool(input: ComparePeriodsInput) {
+  const a = assertRange(input.a_from, input.a_to)
+  const b = assertRange(input.b_from, input.b_to)
+  const scope = assertScope(input.scope)
+  const kind = input.kind ?? 'expense'
+  if (kind !== 'expense' && kind !== 'income') throw new AskInputError("kind must be 'expense' or 'income'")
+  const first = Math.min(monthIndex(a.from), monthIndex(b.from))
+  const last = Math.max(monthIndex(a.to), monthIndex(b.to))
+  if (last - first + 1 > MAX_RANGE_MONTHS) throw new AskInputError(`the two periods together span at most ${MAX_RANGE_MONTHS} months`)
+  const union: MonthRange = { from: monthFromIndex(first), to: monthFromIndex(last) }
+
+  const [rows, missing] = await Promise.all([loadRows(union), getMissingStatements()])
+  const result = comparePeriods(rows, { a, b, scope, kind })
+  const notes = [
+    ...result.notes,
+    ...periodNotes(a, rows, missing, scope).map(n => `Period A: ${n}`),
+    ...periodNotes(b, rows, missing, scope).map(n => `Period B: ${n}`),
+  ]
+  return { ...result, notes: unique(notes) }
 }

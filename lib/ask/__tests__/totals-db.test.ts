@@ -159,6 +159,20 @@ describe('tools', () => {
     expect(income.notes.some(n => n.includes('no income'))).toBe(true)
   })
 
+  it('compare_periods adds up over the real database, handles empty periods and bad input', async () => {
+    const { AskInputError } = await import('../types')
+    const res = await tools.comparePeriodsTool({ a_from: '2030-01', a_to: '2030-01', b_from: '2030-02', b_to: '2030-03', scope: 'all' })
+    expect(Math.round(res.delta * 100)).toBe(Math.round(res.b.total * 100) - Math.round(res.a.total * 100))
+    expect(res.categories.reduce((a, c) => a + Math.round(c.delta * 100), 0)).toBe(Math.round(res.delta * 100))
+    expect(res.check.equalsDelta).toBe(true)
+    expect(JSON.parse(JSON.stringify(res))).toEqual(res)
+    const empty = await tools.comparePeriodsTool({ a_from: '2029-11', a_to: '2029-11', b_from: '2030-02', b_to: '2030-02', scope: 'cards' })
+    expect(empty.a.total).toBe(0)
+    expect(empty.notes.some(n => n.includes('Period A'))).toBe(true)
+    await expect(tools.comparePeriodsTool({ a_from: '2025-01', a_to: '2027-12', b_from: '2030-01', b_to: '2030-02', scope: 'all' })).rejects.toBeInstanceOf(AskInputError)
+    await expect(tools.comparePeriodsTool({ a_from: '2030-01', a_to: '2030-01', b_from: '2030-02', b_to: '2030-02', scope: 'all', kind: 'x' as never })).rejects.toBeInstanceOf(AskInputError)
+  })
+
   it('folds categories past the top 40 into אחר so the total still adds up', async () => {
     const { categoryRowsToList } = await import('../tools-totals')
     const m = new Map<string, number>()
