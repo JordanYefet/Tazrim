@@ -48,6 +48,8 @@ interface Line {
   description: string
   amount: number
   installment: boolean
+  /** a bank payment of a card bill: explained by the card rows, never a merchant of its own to annotate */
+  cardPayment: boolean
 }
 
 /** The rows a scope counts for a kind, as `monthBuckets` does: same filters, but kept per row. */
@@ -58,14 +60,14 @@ function lines(rows: AskRows, scope: Scope, kind: 'expense' | 'income'): Line[] 
       const amount = toAgorot(kind === 'expense' ? r.debit : r.credit)
       if (!amount) continue
       if (kind === 'expense' && scope === 'all' && r.isCardPayment) continue
-      out.push({ month: r.date.slice(0, 7), date: r.date, category: r.category, key: r.merchant, description: r.description, amount, installment: false })
+      out.push({ month: r.date.slice(0, 7), date: r.date, category: r.category, key: r.merchant, description: r.description, amount, installment: false, cardPayment: r.isCardPayment })
     }
   }
   if (kind === 'expense' && scope !== 'bank') {
     for (const c of rows.cards) {
       out.push({
         month: c.billingDate.slice(0, 7), date: c.billingDate, category: c.category, key: c.merchant,
-        description: c.description, amount: toAgorot(c.amount), installment: c.isInstallment,
+        description: c.description, amount: toAgorot(c.amount), installment: c.isInstallment, cardPayment: false,
       })
     }
   }
@@ -90,6 +92,7 @@ interface Cell {
   bInst: number
   aInstRows: number
   bInstRows: number
+  cardPayment: boolean
 }
 
 export function comparePeriods(
@@ -114,7 +117,8 @@ export function comparePeriods(
     if (!ia && !ib) continue
     const id = `${l.category}\u0000${l.key}`
     let cell = cells.get(id)
-    if (!cell) cells.set(id, (cell = { category: l.category, key: l.key, a: 0, b: 0, aRows: 0, bRows: 0, aInst: 0, bInst: 0, aInstRows: 0, bInstRows: 0 }))
+    if (!cell) cells.set(id, (cell = { category: l.category, key: l.key, a: 0, b: 0, aRows: 0, bRows: 0, aInst: 0, bInst: 0, aInstRows: 0, bInstRows: 0, cardPayment: false }))
+    if (l.cardPayment) cell.cardPayment = true
     if (ia) {
       cell.a += l.amount
       cell.aRows++
@@ -191,7 +195,7 @@ export function comparePeriods(
   const push = (kind: AnnotationKind, category: string, key: string, amount: number, date?: string) =>
     anns.push({ kind, category, merchant: display(key), amount: fromAgorot(amount), ...(date ? { date } : {}), abs: Math.abs(amount) })
   for (const cell of cells.values()) {
-    if (cell.category === CARD_ITEM_NAME) continue
+    if (cell.category === CARD_ITEM_NAME || cell.cardPayment) continue
     let explained = false
     if (cell.bInstRows > 0 && cell.aInstRows === 0) { push('installment_started', cell.category, cell.key, cell.bInst); explained = true }
     else if (cell.aInstRows > 0 && cell.bInstRows === 0) { push('installment_ended', cell.category, cell.key, cell.aInst); explained = true }
@@ -203,7 +207,7 @@ export function comparePeriods(
   for (const l of inA) if (l.amount > 0) prior.set(l.key, [...(prior.get(l.key) ?? []), l.amount])
   const everInA = new Set(inA.map(l => l.key))
   const oneOffs = inB
-    .filter(l => l.category !== CARD_ITEM_NAME && l.amount >= ONE_OFF_MIN)
+    .filter(l => l.category !== CARD_ITEM_NAME && !l.cardPayment && l.amount >= ONE_OFF_MIN)
     .filter(l => {
       if (!everInA.has(l.key)) return true
       const before = prior.get(l.key)

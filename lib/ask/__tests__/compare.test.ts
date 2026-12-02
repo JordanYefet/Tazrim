@@ -132,6 +132,55 @@ describe('comparePeriods', () => {
     for (const scope of ['all', 'bank', 'cards'] as Scope[]) expectIdentities(comparePeriods(data, { a: A, b: B, scope, kind: 'expense' }))
   })
 
+  it('holds with card-payment bank rows and an all-scope remainder over seeded random rows', () => {
+    for (const seed of [7, 99]) {
+      const rnd = mulberry32(seed)
+      const cats = ['Food', 'Fun', 'Home']
+      const cs: AskCardRow[] = Array.from({ length: 120 }, () =>
+        card(Math.round((rnd() * 500 - 20) * 100) / 100, cats[Math.floor(rnd() * 3)], `SHOP${Math.floor(rnd() * 8)}`, rnd() < 0.5 ? '2030-01-15' : '2030-02-15')
+      )
+      const bs: AskBankRow[] = [
+        ...Array.from({ length: 30 }, () =>
+          bank({ debit: Math.round(rnd() * 80000) / 100, date: rnd() < 0.5 ? '2030-01-09' : '2030-02-09', category: cats[Math.floor(rnd() * 3)], merchant: `b${Math.floor(rnd() * 4)}`, description: 'X' })
+        ),
+        // payments larger than the charges billed: the rest is the CARD_ITEM_NAME remainder in all scope
+        ...Array.from({ length: 6 }, () =>
+          bank({ debit: 20000 + Math.round(rnd() * 100000) / 100, date: rnd() < 0.5 ? '2030-01-10' : '2030-02-10', category: CARD_PAYMENT_CATEGORY, isCardPayment: true, merchant: `card${Math.floor(rnd() * 2)}`, description: 'CARDCO' })
+        ),
+      ]
+      const data = rows(bs, cs)
+      for (const scope of ['all', 'bank', 'cards'] as Scope[]) {
+        const c = comparePeriods(data, { a: A, b: B, scope, kind: 'expense' })
+        expectIdentities(c)
+        expect(c.annotations.some(a => a.category === CARD_ITEM_NAME || a.category === CARD_PAYMENT_CATEGORY)).toBe(false)
+      }
+    }
+  })
+
+  it('never annotates a card payment as a one-off or a new/gone merchant, in any scope', () => {
+    const data = rows(
+      [
+        bank({ debit: 4000, date: '2030-02-06', category: CARD_PAYMENT_CATEGORY, isCardPayment: true, merchant: 'cardco', description: 'CARDCO' }),
+        bank({ debit: 2500, date: '2030-01-06', category: CARD_PAYMENT_CATEGORY, isCardPayment: true, merchant: 'oldcardco', description: 'OLDCARDCO' }),
+        // the user filed a card payment under another category: still a card payment
+        bank({ debit: 3500, date: '2030-02-07', category: 'Other', isCardPayment: true, merchant: 'othercard', description: 'OTHERCARD' }),
+        bank({ debit: 900, date: '2030-02-08', category: 'Home', merchant: 'realco', description: 'REALCO' }),
+      ],
+      [card(1000, 'Food', 'SHOPCO', '2030-02-02')]
+    )
+    for (const scope of ['all', 'bank', 'cards'] as Scope[]) {
+      const c = comparePeriods(data, { a: A, b: B, scope, kind: 'expense' })
+      const merchants = c.annotations.map(a => a.merchant)
+      expect(merchants).not.toContain('CARDCO')
+      expect(merchants).not.toContain('OLDCARDCO')
+      expect(merchants).not.toContain('OTHERCARD')
+      expectIdentities(c)
+    }
+    // real rows are still annotated in bank scope
+    const bankC = comparePeriods(data, { a: A, b: B, scope: 'bank', kind: 'expense' })
+    expect(bankC.annotations.map(a => a.merchant)).toContain('REALCO')
+  })
+
   it('annotates new and gone merchants in their category', () => {
     const data = rows([], [
       card(800, 'Fun', 'OLDCO', '2030-01-05'),
