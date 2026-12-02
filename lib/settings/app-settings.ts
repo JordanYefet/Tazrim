@@ -9,7 +9,7 @@ import { prisma } from '@/lib/db/client'
  * every write here, and in the background when older than STALE_MS (a restored database).
  */
 
-export type SettingName = 'timeZone' | 'vaultIdleMinutes' | 'syncConcurrency' | 'origins' | 'requireHttps'
+export type SettingName = 'timeZone' | 'vaultIdleMinutes' | 'syncConcurrency' | 'origins' | 'requireHttps' | 'mcp'
 
 interface Def {
   key: string
@@ -73,6 +73,7 @@ const DEFS: Record<SettingName, Def> = {
   syncConcurrency: { key: 'app.syncConcurrency', env: 'TAZRIM_SYNC_CONCURRENCY', parse: integerIn(SYNC_CONCURRENCY_RANGE) },
   origins: { key: 'app.origins', env: 'TAZRIM_ORIGINS', parse: parseOrigins },
   requireHttps: { key: 'app.requireHttps', env: 'TAZRIM_REQUIRE_HTTPS', parse: raw => (/^(0|1)$/.test(raw) ? raw : null) },
+  mcp: { key: 'app.mcp', env: 'TAZRIM_MCP', parse: raw => (/^(0|1)$/.test(raw) ? raw : null) },
 }
 
 const NAMES = Object.keys(DEFS) as SettingName[]
@@ -128,7 +129,7 @@ function resolve(name: SettingName, fallback: string): { value: string; source: 
   const def = DEFS[name]
   const env = envValue(name)
   if (env !== null) {
-    if (name === 'requireHttps') return { value: TRUE.test(env) ? '1' : '0', source: 'env' }
+    if (name === 'requireHttps' || name === 'mcp') return { value: TRUE.test(env) ? '1' : '0', source: 'env' }
     const parsed = def.parse(env)
     if (parsed !== null) return { value: parsed, source: 'env' }
   }
@@ -146,6 +147,8 @@ export const getSyncConcurrency = () => Number(resolve('syncConcurrency', String
 /** Allowed sign-in origins, lower-cased without a trailing slash; empty = any */
 export const getOrigins = (): string[] => resolve('origins', '').value.split(',').filter(Boolean)
 export const getRequireHttps = () => resolve('requireHttps', '0').value === '1'
+/** Ask Tazrim (MCP) switched on; the door gate in lib/ask/gate.ts adds read-only and the where-from checks */
+export const getMcpEnabled = () => resolve('mcp', '0').value === '1'
 
 /** Make the effective time zone the process's own: dates and months follow it from now on */
 export function applyTimeZone(): string {
@@ -165,6 +168,7 @@ export interface AppSettingsView {
   syncConcurrency: SettingView<number>
   origins: SettingView<string>
   requireHttps: SettingView<boolean>
+  mcp: SettingView<boolean>
 }
 
 /** Everything for the Settings pages (reads fresh from the database first) */
@@ -177,6 +181,7 @@ export async function getAppSettingsView(): Promise<AppSettingsView> {
     syncConcurrency: { value: getSyncConcurrency(), locked: locked('syncConcurrency') },
     origins: { value: getOrigins().join(', '), locked: locked('origins') },
     requireHttps: { value: getRequireHttps(), locked: locked('requireHttps') },
+    mcp: { value: getMcpEnabled(), locked: locked('mcp') },
   }
 }
 
@@ -192,6 +197,7 @@ const INVALID: Record<SettingName, string> = {
   syncConcurrency: `מספר הבנקים חייב להיות בין ${SYNC_CONCURRENCY_RANGE.min} ל-${SYNC_CONCURRENCY_RANGE.max}`,
   origins: 'כתובות מופרדות בפסיקים, כל אחת בצורה http://כתובת או https://כתובת, בלי נתיב',
   requireHttps: 'ערך לא תקין',
+  mcp: 'ערך לא תקין',
 }
 
 /**

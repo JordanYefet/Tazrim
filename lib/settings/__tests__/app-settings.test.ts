@@ -8,7 +8,7 @@ import { createTestDb, releasePrisma, usePrismaOn, type TestDb } from '@/lib/db/
 let db: TestDb
 let s: typeof import('../app-settings')
 
-const ENV = ['TAZRIM_TZ', 'TAZRIM_VAULT_IDLE_MINUTES', 'TAZRIM_SYNC_CONCURRENCY', 'TAZRIM_ORIGINS', 'TAZRIM_REQUIRE_HTTPS']
+const ENV = ['TAZRIM_TZ', 'TAZRIM_VAULT_IDLE_MINUTES', 'TAZRIM_SYNC_CONCURRENCY', 'TAZRIM_ORIGINS', 'TAZRIM_REQUIRE_HTTPS', 'TAZRIM_MCP']
 const baseTz = process.env.TZ
 
 beforeAll(async () => {
@@ -38,6 +38,7 @@ describe('defaults', () => {
     expect(s.getSyncConcurrency()).toBe(3)
     expect(s.getOrigins()).toEqual([])
     expect(s.getRequireHttps()).toBe(false)
+    expect(s.getMcpEnabled()).toBe(false)
   })
 })
 
@@ -83,6 +84,16 @@ describe('precedence', () => {
     expect(s.getRequireHttps()).toBe(true)
     process.env.TAZRIM_REQUIRE_HTTPS = '0'
     expect(s.getRequireHttps()).toBe(false)
+  })
+
+  it('the MCP switch is stored, locked by TAZRIM_MCP, and only 0 or 1 is saved', async () => {
+    await s.setAppSetting('mcp', true)
+    expect((await s.getAppSettingsView()).mcp).toEqual({ value: true, locked: false })
+    await expect(s.setAppSetting('mcp', 'maybe')).rejects.toMatchObject({ code: 'INVALID' })
+    process.env.TAZRIM_MCP = '0'
+    expect(s.getMcpEnabled()).toBe(false)
+    expect((await s.getAppSettingsView()).mcp).toEqual({ value: false, locked: true })
+    await expect(s.setAppSetting('mcp', true)).rejects.toMatchObject({ code: 'LOCKED' })
   })
 
   it('removing a value (null) goes back to the default', async () => {

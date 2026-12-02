@@ -42,6 +42,10 @@ const WIPE_ORDER = {
   Passkey: 22,
   // Each person's own choices (the page background) point at people
   PersonPreference: 23,
+  // Connected apps (ENG-82): connections and codes point at people and apps, apps go last of them
+  McpConnection: 23.1,
+  McpAuthCode: 23.2,
+  McpClient: 23.3,
   Person: 24,
 }
 

@@ -62,4 +62,13 @@ describe('isWriteBlockedWhileUpdating', () => {
     expect(isWriteBlockedWhileUpdating('POST', '/api/updates/')).toBe(false)
     expect(isWriteBlockedWhileUpdating('POST', '/api/updatesx')).toBe(true)
   })
+
+  it('keeps Ask Tazrim (ENG-82) reading during an update: the endpoint and the token exchange, not its neighbours', () => {
+    expect(isWriteBlockedWhileUpdating('POST', '/api/mcp')).toBe(false)
+    expect(isWriteBlockedWhileUpdating('POST', '/api/mcp/')).toBe(false)
+    expect(isWriteBlockedWhileUpdating('POST', '/api/mcp/oauth/token')).toBe(false)
+    expect(isWriteBlockedWhileUpdating('POST', '/api/mcp/oauth/approve')).toBe(true)
+    expect(isWriteBlockedWhileUpdating('POST', '/api/mcp/oauth/register')).toBe(true)
+    expect(isWriteBlockedWhileUpdating('POST', '/api/mcpx')).toBe(true)
+  })
 })

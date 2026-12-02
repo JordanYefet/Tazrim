@@ -13,6 +13,18 @@ const nextConfig: NextConfig = {
   ...(process.env.TAZRIM_STANDALONE === '1' ? { output: 'standalone' as const } : {}),
   // The live demo on Vercel: the demo database its build made ships with every
   // server function (lib/db/demo-database.ts copies it to the temp folder)
+  // The approve page of Ask Tazrim (ENG-82) must never sit inside someone else's frame (clickjacking)
+  async headers() {
+    return [
+      {
+        source: '/mcp/authorize',
+        headers: [
+          { key: 'Content-Security-Policy', value: "frame-ancestors 'none'" },
+          { key: 'X-Frame-Options', value: 'DENY' },
+        ],
+      },
+    ]
+  },
   ...(process.env.VERCEL ? { outputFileTracingIncludes: { '/**': ['./prisma/demo.db'] } } : {}),
 }
 

@@ -44,6 +44,9 @@ export function isPublicPath(pathname: string): boolean {
   if (path === '/api/health' || path.startsWith('/api/auth/')) return true
   // The updater helper calls this with its own token, which the route checks (ENG-98)
   if (path === '/api/updates/backup') return true
+  // Ask Tazrim (ENG-82): the endpoint and the OAuth steps a client takes before it has a token do their own
+  // checks (door, bearer token). The approve and options steps need the signed-in person's session.
+  if (path === '/api/mcp' || path === '/api/mcp/oauth/register' || path === '/api/mcp/oauth/token' || path.startsWith('/.well-known/oauth-')) return true
   // HTTPS (ENG-123): a phone downloads these before it can sign in. They hold only the public
   // root certificate and this computer's home-network address (lib/install/device-files.ts)
   if (DEVICE_FILES.includes(path)) return true
@@ -65,7 +68,7 @@ function isAuthPage(path: string): boolean {
   return path === '/login' || path === '/setup' || path === '/invite' || path.startsWith('/invite/')
 }
 
-/** Pages without the app's sidebar and header: the sign-in pages, an update's progress (ENG-98) and the full-screen debug log (ENG-104), which still need a session */
+/** Pages without the app's sidebar and header: the sign-in pages, an update's progress (ENG-98) and the full-screen debug log (ENG-104) and the approve page for an AI app's connection (ENG-82), which still need a session */
 export function isBarePath(path: string): boolean {
-  return isAuthPage(path) || path === '/updating' || path === '/logs/full'
+  return isAuthPage(path) || path === '/updating' || path === '/logs/full' || path === '/mcp/authorize'
 }
