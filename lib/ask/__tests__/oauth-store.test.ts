@@ -150,6 +150,22 @@ describe('listing and cleanup', () => {
     expect(new Date(c.createdAt).toISOString()).toBe(c.createdAt)
     expect(new Date(c.lastUsedAt).toISOString()).toBe(c.lastUsedAt)
   })
+  it('listConnections sweeps first: a connection idle past its refresh is not listed', async () => {
+    await connect()
+    await prisma.mcpConnection.updateMany({ data: { refreshExpiresAt: new Date(Date.now() - 1000) } })
+    expect(await store.listConnections()).toEqual([])
+    expect(await prisma.mcpConnection.count()).toBe(0)
+  })
+  it('bootCleanup: feature off forgets everything, on only sweeps', async () => {
+    await connect()
+    await prisma.mcpAuthCode.create({ data: { codeHash: 'b'.repeat(64), clientId: (await prisma.mcpClient.findFirstOrThrow()).id, personId: 'p1', redirectUri: REDIRECT, codeChallenge: 'x', expiresAt: new Date(Date.now() - 1000) } })
+    await store.bootCleanup(true)
+    expect(await prisma.mcpAuthCode.count()).toBe(0)
+    expect(await prisma.mcpConnection.count()).toBe(1)
+    await store.bootCleanup(false)
+    expect(await prisma.mcpConnection.count()).toBe(0)
+    expect(await prisma.mcpClient.count()).toBe(0)
+  })
   it('revokeAll empties all three tables', async () => {
     await connect()
     await store.registerClient('B', [])

@@ -147,6 +147,8 @@ export async function verifyAccess(token: string): Promise<{ connectionId: strin
 export async function listConnections(): Promise<
   { id: string; clientName: string; personName: string; createdAt: string; lastUsedAt: string }[]
 > {
+  // Never list a connection that can no longer refresh
+  await sweep()
   const rows = await prisma.mcpConnection.findMany({
     orderBy: { createdAt: 'asc' },
     include: { person: { select: { name: true } } },
@@ -184,4 +186,13 @@ export async function sweep(now: Date = new Date()): Promise<void> {
       connections: { none: {} },
     },
   })
+}
+
+/**
+ * At server start: with the feature off (in Settings or by TAZRIM_MCP) every app, code and connection
+ * is forgotten, whichever way it was turned off; with it on, expired rows are swept.
+ */
+export async function bootCleanup(enabled: boolean): Promise<void> {
+  if (!enabled) await revokeAll()
+  else await sweep()
 }

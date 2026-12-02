@@ -42,6 +42,14 @@ export async function register() {
   } catch (e) {
     console.warn('settings: could not load the app settings, using the defaults', describeError(e))
   }
+  // Ask Tazrim (ENG-82): off through TAZRIM_MCP or the setting means no app stays connected; expired rows go
+  try {
+    const { getMcpEnabled } = await import('./lib/settings/app-settings')
+    const { bootCleanup } = await import('./lib/ask/oauth/store')
+    await bootCleanup(getMcpEnabled())
+  } catch (e) {
+    console.warn('ask tazrim: could not clean up the connections', describeError(e))
+  }
   try {
     const { runBackfills } = await import('./lib/db/backfills')
     const res = await runBackfills()
