@@ -15,7 +15,7 @@ import {
 import { maskCardDigits, maskLongNumbers } from './redact'
 import { cardLastFours } from './rows'
 import { assertDate } from './tools-lists'
-import { AskInputError, assertMonth, fromAgorot, monthIndex, toAgorot } from './types'
+import { AskInputError, echo, assertMonth, fromAgorot, monthIndex, toAgorot } from './types'
 
 export const SOURCES_CAP = 100
 export const RECURRING_CAP = 100
@@ -181,7 +181,7 @@ export async function getProjectionTool(opts: ToolOptions = {}) {
 
 function assertAmount(value: unknown, field: string): number {
   if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
-    throw new AskInputError(`${field} must be a number of zero or more (got ${JSON.stringify(value)})`)
+    throw new AskInputError(`${field} must be a number of zero or more (got ${echo(value)})`)
   }
   return value
 }
@@ -198,7 +198,7 @@ function checkKey(key: unknown, valid: string[], field: string): string {
   if (typeof key !== 'string' || !valid.includes(key)) {
     const shown = valid.slice(0, KEYS_SHOWN).join(', ')
     const more = valid.length > KEYS_SHOWN ? ` (and ${valid.length - KEYS_SHOWN} more)` : ''
-    throw new AskInputError(`${field}: unknown source key ${JSON.stringify(key)}. Valid keys: ${shown}${more}. Call get_projection to see them.`)
+    throw new AskInputError(`${field}: unknown source key ${echo(key)}. Valid keys: ${shown}${more}. Call get_projection to see them.`)
   }
   return key
 }
@@ -212,7 +212,7 @@ export async function projectWhatIfTool(input: WhatIfInput, opts: ToolOptions = 
   if (input.history_months !== undefined) {
     const n = input.history_months
     if (!Number.isInteger(n) || n < HISTORY_MIN || n > HISTORY_MAX) {
-      throw new AskInputError(`history_months must be a whole number from ${HISTORY_MIN} to ${HISTORY_MAX} (got ${JSON.stringify(n)})`)
+      throw new AskInputError(`history_months must be a whole number from ${HISTORY_MIN} to ${HISTORY_MAX} (got ${echo(n)})`)
     }
     historyMonths = n
   }

@@ -134,3 +134,18 @@ describe('periodNotes', () => {
     expect(periodNotes({ from: '2030-01', to: '2030-03' }, data, missing, 'cards').some(x => x.includes('Main bank'))).toBe(false)
   })
 })
+
+describe('AskInputError echo', () => {
+  it('caps what it echoes of the input at 80 characters', async () => {
+    const { assertMonth, echo } = await import('../types')
+    const long = 'x'.repeat(500)
+    expect(echo(long).length).toBeLessThanOrEqual(81)
+    expect(echo('2030-1')).toBe('"2030-1"')
+    try {
+      assertMonth(long, 'from')
+    } catch (e) {
+      expect((e as Error).message).not.toContain('x'.repeat(81))
+      expect((e as Error).message.length).toBeLessThan(140)
+    }
+  })
+})

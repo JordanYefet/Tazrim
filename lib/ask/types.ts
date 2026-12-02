@@ -9,6 +9,12 @@ export interface MonthRange {
   to: string
 }
 
+/** How an input value is shown back in an error message: JSON, at most 80 characters (then an ellipsis) */
+export function echo(value: unknown): string {
+  const text = JSON.stringify(value) ?? String(value)
+  return text.length > 80 ? `${text.slice(0, 80)}…` : text
+}
+
 export const toAgorot = (x: number) => Math.round(x * 100)
 export const fromAgorot = (a: number) => a / 100
 
@@ -65,7 +71,7 @@ const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/
 
 export function assertMonth(value: unknown, field: string): string {
   if (typeof value !== 'string' || !MONTH_RE.test(value)) {
-    throw new AskInputError(`${field} must be a month as YYYY-MM (got ${JSON.stringify(value)})`)
+    throw new AskInputError(`${field} must be a month as YYYY-MM (got ${echo(value)})`)
   }
   return value
 }

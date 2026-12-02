@@ -6,7 +6,7 @@ import { getRecurringSeries } from '@/lib/db/recurring'
 import { getUnusualTransactions, latestTransactionDate } from '@/lib/db/unusual'
 import type { UnusualFlag } from '@/lib/insights/unusual'
 import { accountLabel, maskCardDigits, maskLongNumbers } from './redact'
-import { AskInputError, fromAgorot, toAgorot } from './types'
+import { AskInputError, echo, fromAgorot, toAgorot } from './types'
 
 export const SEARCH_DEFAULT_LIMIT = 50
 export const RECURRING_CAP = 100
@@ -25,7 +25,7 @@ export function assertDate(value: unknown, field: string): string {
     const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]))
     if (ymd(d) === value) return value as string
   }
-  throw new AskInputError(`${field} must be a date as YYYY-MM-DD (got ${JSON.stringify(value)})`)
+  throw new AskInputError(`${field} must be a date as YYYY-MM-DD (got ${echo(value)})`)
 }
 
 function assertDates(from?: string, to?: string) {
@@ -66,7 +66,7 @@ export interface SearchTransactionsInput {
 export async function searchTransactionsTool(input: SearchTransactionsInput) {
   const limit = input.limit ?? SEARCH_DEFAULT_LIMIT
   if (!Number.isInteger(limit) || limit < 1 || limit > MAX_LIMIT) {
-    throw new AskInputError(`limit must be a whole number from 1 to ${MAX_LIMIT} (got ${JSON.stringify(input.limit)})`)
+    throw new AskInputError(`limit must be a whole number from 1 to ${MAX_LIMIT} (got ${echo(input.limit)})`)
   }
   const { from, to } = assertDates(input.from, input.to)
   for (const [field, v] of [['min_amount', input.min_amount], ['max_amount', input.max_amount]] as const) {
@@ -85,7 +85,7 @@ export async function searchTransactionsTool(input: SearchTransactionsInput) {
       const hits = accounts.filter(a => norm(a.label) === n || norm(a.displayName) === n)
       if (!hits.length) {
         const known = [...new Set(accounts.map(a => a.label))].join(', ')
-        throw new AskInputError(`Unknown account ${JSON.stringify(name)}. Known accounts: ${known}`)
+        throw new AskInputError(`Unknown account ${echo(name)}. Known accounts: ${known}`)
       }
       accountIds.push(...hits.map(a => a.id))
     }
