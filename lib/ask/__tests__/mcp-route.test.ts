@@ -108,6 +108,13 @@ describe('who gets an answer', () => {
     expect(props.a_from.description).toBe('Baseline (earlier) period, YYYY-MM')
     expect(props.b_to.description).toBe('Period being explained (later), YYYY-MM')
   })
+  it('says which date card rows carry', async () => {
+    const { accessToken } = await token()
+    const list = await (await route.POST(post(rpc('tools/list', undefined, 2), { token: accessToken }))).json()
+    const tool = (n: string) => list.result.tools.find((t: { name: string }) => t.name === n)
+    expect(tool('search_transactions').description).toContain('Card rows are dated by purchase date; totals tools count card charges in their billing month.')
+    expect(tool('list_accounts').description).toContain('For card accounts dataFrom and dataTo are purchase dates.')
+  })
   it('after revokeConnection: 401', async () => {
     const { accessToken, connectionId } = await token()
     expect((await route.POST(post(INIT, { token: accessToken }))).status).toBe(200)

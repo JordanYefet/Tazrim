@@ -69,7 +69,7 @@ export function createAskServer(): McpServer {
     'list_accounts',
     {
       title: 'List accounts',
-      description: `Lists the bank and card accounts with their display names and the date range of their data. Use it to see what data exists. Amounts elsewhere are ILS. ${NOTES_TEXT}`,
+      description: `Lists the bank and card accounts with their display names and the date range of their data. Use it to see what data exists. For card accounts dataFrom and dataTo are purchase dates. Amounts elsewhere are ILS. ${NOTES_TEXT}`,
       annotations: READ_ONLY,
     },
     () => run('list_accounts', () => listAccountsTool())
@@ -122,7 +122,7 @@ export function createAskServer(): McpServer {
     'search_transactions',
     {
       title: 'Search transactions',
-      description: `Finds transactions by description text, dates, accounts, categories and amount range, newest first, at most 100 rows. Amounts are in ILS. Account and category names are as list_accounts and list_categories return them. ${NOTES_TEXT}`,
+      description: `Finds transactions by description text, dates, accounts, categories and amount range, newest first, at most 100 rows. Amounts are in ILS. Card rows are dated by purchase date; totals tools count card charges in their billing month. Account and category names are as list_accounts and list_categories return them. ${NOTES_TEXT}`,
       inputSchema: {
         text: z.string().optional().describe('Part of the description or merchant name'),
         from: date.optional(),
