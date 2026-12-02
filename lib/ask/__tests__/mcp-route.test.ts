@@ -119,6 +119,46 @@ describe('who gets an answer', () => {
   })
 })
 
+describe('Bearer header parsing', () => {
+  const withAuth = (authorization: string) => route.POST(new Request('http://localhost:3000/api/mcp', {
+    method: 'POST',
+    headers: { host: 'localhost:3000', 'content-type': 'application/json', accept: 'application/json, text/event-stream', authorization },
+    body: JSON.stringify(INIT),
+  }))
+  it('the scheme is case-insensitive', async () => {
+    const { accessToken } = await token()
+    expect((await withAuth(`bearer ${accessToken}`)).status).toBe(200)
+    expect((await withAuth(`BEARER   ${accessToken}`)).status).toBe(200)
+  })
+  it('two tokens, an empty token and another scheme are 401', async () => {
+    const { accessToken } = await token()
+    expect((await withAuth(`Bearer ${accessToken} extra`)).status).toBe(401)
+    expect((await withAuth('Bearer ')).status).toBe(401)
+    expect((await withAuth('Bearer')).status).toBe(401)
+    expect((await withAuth(`Basic ${accessToken}`)).status).toBe(401)
+  })
+})
+
+describe('internal errors', () => {
+  it('the client sees "Internal error" and the log holds the class and code, never the arguments or the message', async () => {
+    const { accessToken } = await token()
+    db.exec('ALTER TABLE "BankTransaction" RENAME TO "BankTransaction_gone"')
+    try {
+      const res = await route.POST(post(rpc('tools/call', { name: 'search_transactions', arguments: { text: 'SECRETSHOP-XYZ' } }), { token: accessToken }))
+      const r = (await res.json()).result
+      expect(r.isError).toBe(true)
+      expect(r.content[0].text).toBe('Internal error')
+    } finally {
+      db.exec('ALTER TABLE "BankTransaction_gone" RENAME TO "BankTransaction"')
+    }
+    const lines = buffer.entriesAfter(0).filter(e => e.source === 'mcp' && e.level === 'warn')
+    const line = lines.at(-1)!
+    expect(line.msg).toMatch(/^search_transactions failed: \w+( P\d{4})?$/)
+    expect(JSON.stringify(lines)).not.toContain('SECRETSHOP')
+    expect(JSON.stringify(lines)).not.toContain('BankTransaction')
+  })
+})
+
 describe('origin check', () => {
   const withHeaders = (extra: Record<string, string>) =>
     new Request('http://localhost:3000/api/mcp', {
@@ -172,10 +212,32 @@ describe('tools/call', () => {
     expect(line.data).toMatchObject({ route: 'POST /api/mcp', method: 'tools/call', tool: 'search_transactions', status: 200 })
     expect(JSON.stringify(lines)).not.toContain('SECRETSHOP-XYZ')
   })
-  it('logs refused requests too', async () => {
+  it('logs refused requests too, without reading their body (method unknown)', async () => {
     await route.POST(post(INIT))
     const line = buffer.entriesAfter(0).filter(e => e.source === 'mcp').at(-1)!
-    expect(line.data).toMatchObject({ method: 'initialize', status: 401 })
+    expect(line.data).toMatchObject({ method: 'unknown', status: 401 })
+  })
+  it('logs only a clean method and tool name; an odd one is unknown', async () => {
+    const { accessToken } = await token()
+    await route.POST(post(rpc('tools/call', { name: 'x<script>alert(1)</script>', arguments: {} }), { token: accessToken }))
+    let line = buffer.entriesAfter(0).filter(e => e.source === 'mcp').at(-1)!
+    expect(line.data).toMatchObject({ method: 'tools/call', tool: 'unknown' })
+    await route.POST(post(rpc('SECRET TEXT here', {}), { token: accessToken }))
+    line = buffer.entriesAfter(0).filter(e => e.source === 'mcp').at(-1)!
+    expect(line.data).toMatchObject({ method: 'unknown' })
+    expect(JSON.stringify(line)).not.toContain('SECRET')
+  })
+  it('does not read a body announced as over 64 KB (logged unknown)', async () => {
+    const { accessToken } = await token()
+    const body = JSON.stringify(rpc('ping', { pad: 'p'.repeat(70_000) }))
+    const res = await route.POST(new Request('http://localhost:3000/api/mcp', {
+      method: 'POST',
+      headers: { host: 'localhost:3000', 'content-type': 'application/json', accept: 'application/json, text/event-stream', authorization: `Bearer ${accessToken}`, 'content-length': String(body.length) },
+      body,
+    }))
+    expect(res.status).toBeLessThan(500)
+    const line = buffer.entriesAfter(0).filter(e => e.source === 'mcp').at(-1)!
+    expect(line.data).toMatchObject({ method: 'unknown' })
   })
 })
 

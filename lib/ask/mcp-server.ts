@@ -2,7 +2,7 @@
  * The Ask Tazrim MCP server (ENG-82): the ten read-only tools of lib/ask, described to the model.
  * Built fresh per request (the endpoint is stateless). The tools are called without their `today`
  * option, which is for tests. Errors: bad input (AskInputError) comes back as the tool's own message;
- * anything else as "Internal error", logged by class and message only, never with arguments.
+ * anything else as "Internal error", logged by class (and Prisma code) only, never with a message or arguments.
  */
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
@@ -47,7 +47,10 @@ async function run(tool: string, fn: () => Promise<object>): Promise<Result> {
     return { content: [{ type: 'text', text: JSON.stringify(result) }], structuredContent: result as Record<string, unknown> }
   } catch (e) {
     if (e instanceof AskInputError) return { isError: true, content: [{ type: 'text', text: e.message }] }
-    log.warn('mcp', `${tool} failed: ${e instanceof Error ? e.name : typeof e}: ${e instanceof Error ? e.message : ''}`.slice(0, 300), { tool })
+    // The message can hold the query and its arguments (Prisma does): only the class and a Prisma code are logged
+    const name = e instanceof Error ? e.name.slice(0, 60) : typeof e
+    const code = typeof (e as { code?: unknown } | null)?.code === 'string' && /^P\d{4}$/.test((e as { code: string }).code) ? ` ${(e as { code: string }).code}` : ''
+    log.warn('mcp', `${tool} failed: ${name}${code}`, { tool })
     return { isError: true, content: [{ type: 'text', text: 'Internal error' }] }
   }
 }
