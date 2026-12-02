@@ -19,7 +19,7 @@ const pad = (n: number) => String(n).padStart(2, '0')
 const ymd = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 const money = (x: number) => fromAgorot(toAgorot(x))
 
-function assertDate(value: unknown, field: string): string {
+export function assertDate(value: unknown, field: string): string {
   const m = typeof value === 'string' ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(value) : null
   if (m) {
     const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]))

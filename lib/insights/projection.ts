@@ -11,6 +11,9 @@
  */
 import { addCycles, cadenceSpec, fmt, median, toDay, type Cadence } from './recurring'
 import { UNCATEGORIZED } from './bank-categories'
+import { addedFlows, excludedKeys, withoutExcluded, type ProjectionAdjustments } from './projection-adjust'
+
+export type { ProjectionAdjustments, ProjectionAdd, ProjectionOneOff } from './projection-adjust'
 
 export const HORIZON_MONTHS = 12
 /** Everyday flows and the band come from up to this many complete months before the latest one */
@@ -63,6 +66,8 @@ export interface Everyday {
   /** category → monthly median */
   income: Record<string, number>
   expense: Record<string, number>
+  /** window months in which each category had a non-zero amount */
+  seen: { income: Record<string, number>; expense: Record<string, number> }
   /** monthly card spending that isn't a recurring card charge */
   card: number
   /** population standard deviation of the monthly everyday net (around the seasonal usual, when seasonal) */
@@ -105,6 +110,15 @@ function medians(map: Map<string, Map<string, number>>, months: string[]): Recor
   for (const [category, byMonth] of map) {
     const m = median(months.map(month => byMonth.get(month) ?? 0))
     if (m > 0) out[category] = m
+  }
+  return out
+}
+
+function monthsSeen(map: Map<string, Map<string, number>>, months: string[]): Record<string, number> {
+  const out: Record<string, number> = {}
+  for (const [category, byMonth] of map) {
+    const n = months.filter(m => (byMonth.get(m) ?? 0) > 0).length
+    if (n > 0) out[category] = n
   }
   return out
 }
@@ -231,7 +245,7 @@ export function everydayFlows(
       )
     : populationSd(nets)
 
-  return { months, ...base, sigma, seasonal, usualFor }
+  return { months, ...base, seen: { income: monthsSeen(income, months), expense: monthsSeen(expense, months) }, sigma, seasonal, usualFor }
 }
 
 /** The series the forecast places on their own dates */
@@ -294,6 +308,8 @@ export interface ProjectionInput {
   series: ProjectionSeries[]
   /** actual month-end balances, oldest first: drawn before the forecast */
   past: { month: string; balance: number }[]
+  /** what-if adjustments; without them the forecast is the app's own */
+  adjust?: ProjectionAdjustments
 }
 
 export interface ProjectedMonth {
@@ -344,6 +360,10 @@ export type Projection =
       sigma: number
       /** each month follows its own season (a year or more of history) */
       seasonal: boolean
+      /** the history the everyday flows came from: months with bank data, and the first and last of them */
+      window?: { months: number; from: string; to: string }
+      /** window months in which each everyday category appeared */
+      seen?: Everyday['seen']
     }
 
 export interface ProjectionCategory {
@@ -439,7 +459,9 @@ export function actualCategories(bank: BankFlowRow[], cards: CardChargeRow[], mo
 export function projectBalance(input: ProjectionInput): Projection {
   if (!input.start) return { insufficient: true, completeMonths: 0 }
   const last = monthKey(input.start.date)
-  const window = Array.from({ length: WINDOW_MONTHS }, (_, i) => addMonths(last, i - WINDOW_MONTHS))
+  const adjust = input.adjust
+  const windowMonths = adjust?.windowMonths ?? WINDOW_MONTHS
+  const window = Array.from({ length: windowMonths }, (_, i) => addMonths(last, i - windowMonths))
   const everyday = everydayFlows(input.bank, input.cards, input.series, window)
   if (everyday.months.length < MIN_MONTHS) return { insufficient: true, completeMonths: everyday.months.length }
 
@@ -465,6 +487,15 @@ export function projectBalance(input: ProjectionInput): Projection {
   const seriesOfRow = new Map<string, ProjectionSeries>()
   for (const s of input.series) if (!s.dismissed && !s.isCardPayment) for (const id of s.transactionIds) seriesOfRow.set(id, s)
   const categoryOfSeries = (s: ProjectionSeries | undefined) => s?.category || UNCATEGORIZED
+  // What-ifs: sources left out of a month, and money added to it
+  const ctx = { last, startDate: input.start.date }
+  const excludedCache = new Map<string, Set<string>>()
+  const excludedIn = (month: string) => {
+    let set = excludedCache.get(month)
+    if (!set) excludedCache.set(month, (set = excludedKeys(adjust, month, ctx)))
+    return set
+  }
+  const seriesLeftOut = (key: string | undefined, month: string) => key !== undefined && excludedIn(month).has(`series:${key}`)
 
   // Recurring hits by month and category
   const hits = new Map<string, Bag>()
@@ -474,13 +505,14 @@ export function projectBalance(input: ProjectionInput): Projection {
     return bag
   }
   // Projected hits come from nextDate on, which lies after each series' latest row in the data
-  for (const s of recurring) for (const m of occurrences(s, addMonths(last, 1), end)) put(hitBag(m), categoryOfSeries(s), s.latestAmount)
+  for (const s of recurring) for (const m of occurrences(s, addMonths(last, 1), end)) if (!seriesLeftOut(s.key, m)) put(hitBag(m), categoryOfSeries(s), s.latestAmount)
   // Card recurring charges already in the data are paid by the bank in their billing month,
   // which may be the latest data month or after it (charged before the data ended, billed later)
   const cardHitsInLast: Bag = new Map()
   for (const c of input.cards) {
     if (!recurringIds.has(c.id)) continue
     const m = monthKey(c.billingDate)
+    if (seriesLeftOut(seriesOfRow.get(c.id)?.key, m)) continue
     const name = c.category || categoryOfSeries(seriesOfRow.get(c.id))
     if (m === last) put(cardHitsInLast, name, c.amount)
     else if (m > last && m <= end) put(hitBag(m), name, c.amount)
@@ -488,7 +520,7 @@ export function projectBalance(input: ProjectionInput): Projection {
 
   const sum = (r: Record<string, number>) => Object.values(r).reduce((a, b) => a + b, 0)
   // Each calendar month's usual everyday amounts (the same for every month unless seasonal)
-  const usualOf = (month: string) => everyday.usualFor(month.slice(5))
+  const usualOf = (month: string) => withoutExcluded(everyday.usualFor(month.slice(5)), excludedIn(month))
   const firstUsual = usualOf(last)
 
   // The first row is the latest data month itself: what is left of its usual amounts after the
@@ -499,11 +531,11 @@ export function projectBalance(input: ProjectionInput): Projection {
   const seen = seenInMonth(input.bank, input.series, last)
   const rest = (usual: Record<string, number>, already: Record<string, number>) =>
     Object.entries(usual).reduce((a, [category, v]) => a + Math.max(0, v - (already[category] ?? 0)), 0)
-  for (const s of recurring) if (s.source === 'card') put(cardHitsInLast, categoryOfSeries(s), occurrences(s, last, last).length * s.latestAmount)
+  for (const s of recurring) if (s.source === 'card' && !seriesLeftOut(s.key, last)) put(cardHitsInLast, categoryOfSeries(s), occurrences(s, last, last).length * s.latestAmount)
   const cardHits = bagTotal(cardHitsInLast)
   const firstBag: Bag = new Map()
   for (const [name, v] of Object.entries(firstUsual.expense)) put(firstBag, name, v - (seen.expense[name] ?? 0))
-  for (const s of recurring) if (s.source === 'bank') put(firstBag, categoryOfSeries(s), hitsLeftInMonth(s, input.start.date).length * s.latestAmount)
+  for (const s of recurring) if (s.source === 'bank' && !seriesLeftOut(s.key, last)) put(firstBag, categoryOfSeries(s), hitsLeftInMonth(s, input.start.date).length * s.latestAmount)
   // The card payment still to come, split like the card's usual payment (charges and everyday)
   const cardUsual = firstUsual.card + cardHits
   const cardLeft = Math.max(0, cardUsual - seen.cardPaid)
@@ -527,7 +559,13 @@ export function projectBalance(input: ProjectionInput): Projection {
       putCard(bag, usual.card, month)
       for (const [name, v] of hits.get(month) ?? []) put(bag, name, v)
     }
-    const income = round2(n === 0 ? partialIncome : sum(usual.income))
+    const added = addedFlows(adjust, month, ctx)
+    if (added.out.length) {
+      bag = new Map(bag)
+      for (const [name, v] of added.out) put(bag, name, v)
+    }
+    const addedIncome = added.in.reduce((a, [, v]) => a + v, 0)
+    const income = round2((n === 0 ? partialIncome : sum(usual.income)) + addedIncome)
     const expense = round2(bagTotal(bag))
     const net = round2(income - expense)
     expected = round2(expected + net)
@@ -565,6 +603,8 @@ export function projectBalance(input: ProjectionInput): Projection {
     cushion: input.cushion,
     sigma: everyday.sigma,
     seasonal: everyday.seasonal,
+    window: { months: everyday.months.length, from: everyday.months[0], to: everyday.months[everyday.months.length - 1] },
+    seen: everyday.seen,
   }
 }
 
