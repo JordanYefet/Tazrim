@@ -136,7 +136,11 @@ export async function getProjectionTool(opts: ToolOptions = {}) {
   const { input, p } = base
   const window = p.window
   const all = sourcesOf(input, p).sort((a, b) => b.monthlyAmount - a.monthlyAmount)
-  const sources = all.slice(0, SOURCES_CAP)
+  // The cap never cuts an income source or one seen in only some of the window months: those are what the user is asked about
+  const mustKeep = (s: Source) => s.direction === 'in' || (s.monthsSeen !== null && s.monthsSeen < s.windowMonths - 2)
+  const room = Math.max(0, SOURCES_CAP - all.filter(mustKeep).length)
+  let taken = 0
+  const sources = all.filter(s => mustKeep(s) || taken++ < room)
   const recurringAll = projectedSeries(input.series)
   const recurring = recurringAll.slice(0, RECURRING_CAP).map(s => ({
     key: `series:${s.key}`,
