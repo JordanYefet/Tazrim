@@ -126,6 +126,36 @@ describe('metadata', () => {
   })
 })
 
+describe('origin check (DNS rebinding and cross-site pages)', () => {
+  const call = (path: string, handler: (r: Request) => Promise<Response>, headers: Record<string, string>, method = 'GET') =>
+    handler(new Request(`http://localhost:3000${path}`, { method, headers: { host: 'localhost:3000', ...headers }, body: method === 'POST' ? '{}' : undefined }))
+  const cases: [string, (r: Request) => Promise<Response>, string][] = [
+    ['/.well-known/oauth-authorization-server', req => r.authServer.GET(req), 'GET'],
+    ['/.well-known/oauth-protected-resource', req => r.protectedResource.GET(req), 'GET'],
+    ['/.well-known/oauth-protected-resource/api/mcp', req => r.protectedResourceMcp.GET(req), 'GET'],
+    ['/api/mcp/oauth/register', req => r.register.POST(req), 'POST'],
+    ['/api/mcp/oauth/token', req => r.token.POST(req), 'POST'],
+  ]
+  it.each(cases)('%s: evil Origin and evil Host are 403; loopback Origin or none is let through', async (path, handler, method) => {
+    expect((await call(path, handler, { origin: 'https://evil.example' }, method)).status).toBe(403)
+    expect((await call(path, handler, { origin: 'null' }, method)).status).toBe(403)
+    expect((await call(path, handler, { origin: 'http://localhost.evil.example' }, method)).status).toBe(403)
+    expect((await call(path, handler, { 'x-forwarded-host': 'evil.example', host: 'evil.example' }, method)).status).toBe(404)
+    for (const origin of ['http://localhost:3000', 'http://127.0.0.1:53682', 'https://[::1]:8443', 'http://localhost']) {
+      expect((await call(path, handler, { origin }, method)).status).not.toBe(403)
+    }
+    expect((await call(path, handler, {}, method)).status).not.toBe(403)
+  })
+  it('gate: Host evil.example is refused, with or without an Origin', async () => {
+    const { originAllowed } = await import('../gate')
+    expect(originAllowed(new Headers({ host: 'evil.example' }))).toBe(false)
+    expect(originAllowed(new Headers({ host: 'evil.example', origin: 'http://localhost:3000' }))).toBe(false)
+    expect(originAllowed(new Headers({ host: 'localhost:3000' }))).toBe(true)
+    expect(originAllowed(new Headers({ host: '[::1]:3000', origin: 'http://127.0.0.1:1' }))).toBe(true)
+    expect(originAllowed(new Headers({}))).toBe(false)
+  })
+})
+
 describe('register', () => {
   const reg = (body: unknown, host?: string) => r.register.POST(json('/api/mcp/oauth/register', body, host))
   it('accepts loopback redirects and answers 201', async () => {

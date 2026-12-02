@@ -1,4 +1,4 @@
-import { isLocalRequest, isThisComputer } from '@/lib/local-request'
+import { isLocalRequest, isLoopbackHost, isThisComputer } from '@/lib/local-request'
 import { localDoorPort } from '@/lib/local-door'
 import { isReadOnly } from '@/lib/read-only'
 import { getMcpEnabled } from '@/lib/settings/app-settings'
@@ -24,4 +24,22 @@ export function issuer(): string {
 /** What every refused request gets: the feature looks like it is not there */
 export function NOT_FOUND(): Response {
   return Response.json({ error: 'Not found' }, { status: 404 })
+}
+
+const LOOPBACK_ORIGIN = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d{1,5})?$/i
+
+/**
+ * DNS-rebinding and cross-site guard: a request that carries an Origin must come from a loopback page,
+ * and its Host must name this machine. MCP clients send no Origin; browsers always do.
+ */
+export function originAllowed(headers: Headers): boolean {
+  const host = headers.get('host')
+  if (!host || !isLoopbackHost(host)) return false
+  const origin = headers.get('origin')
+  return origin === null || LOOPBACK_ORIGIN.test(origin)
+}
+
+/** What a refused Origin or Host gets */
+export function FORBIDDEN(): Response {
+  return Response.json({ error: 'Forbidden' }, { status: 403 })
 }

@@ -7,7 +7,7 @@
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js'
 import { isAuthRequired } from '@/lib/auth/config'
 import { rateLimit } from '@/lib/auth/rate-limit'
-import { NOT_FOUND, fromThisComputer, issuer, mcpOn } from '@/lib/ask/gate'
+import { FORBIDDEN, NOT_FOUND, fromThisComputer, issuer, mcpOn, originAllowed } from '@/lib/ask/gate'
 import { verifyAccess } from '@/lib/ask/oauth/store'
 import { createAskServer } from '@/lib/ask/mcp-server'
 import { log } from '@/lib/log/logger'
@@ -39,6 +39,7 @@ function unauthorized(): Response {
 
 async function handle(req: Request, httpMethod: 'POST' | 'GET' | 'DELETE'): Promise<Response> {
   if (!mcpOn() || !fromThisComputer(req.headers)) return NOT_FOUND()
+  if (!originAllowed(req.headers)) return FORBIDDEN()
   const started = Date.now()
   const rpc = httpMethod === 'POST' ? await describe(req) : { method: httpMethod.toLowerCase() as string, tool: undefined }
   const route = `${httpMethod} /api/mcp`

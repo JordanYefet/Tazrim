@@ -1,5 +1,5 @@
 import { allow } from '@/lib/auth/http'
-import { NOT_FOUND, fromThisComputer, issuer, mcpOn } from '@/lib/ask/gate'
+import { FORBIDDEN, NOT_FOUND, fromThisComputer, originAllowed, issuer, mcpOn } from '@/lib/ask/gate'
 import { exchangeCode, getClient, refresh, type Tokens } from '@/lib/ask/oauth/store'
 import { logged } from '@/lib/log/route'
 
@@ -36,6 +36,7 @@ async function params(req: Request): Promise<Record<string, string> | null> {
 /** POST /api/mcp/oauth/token: code and refresh grants for public clients (OAuth 2.1, PKCE S256) (ENG-82) */
 async function handlePOST(req: Request) {
   if (!mcpOn() || !fromThisComputer(req.headers)) return NOT_FOUND()
+  if (!originAllowed(req.headers)) return FORBIDDEN()
   if (!allow(req, 'mcp-token', 30)) return oauthError('invalid_request', 'Too many requests. Try again in a few minutes.', 429)
   const p = await params(req)
   if (!p) return oauthError('invalid_request', 'The body could not be read.')

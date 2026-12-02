@@ -1,5 +1,5 @@
 import { allow } from '@/lib/auth/http'
-import { NOT_FOUND, fromThisComputer, mcpOn } from '@/lib/ask/gate'
+import { FORBIDDEN, NOT_FOUND, fromThisComputer, originAllowed, mcpOn } from '@/lib/ask/gate'
 import { REDIRECT_COUNT_MAX, isLoopbackRedirect } from '@/lib/ask/oauth/authorize'
 import { getClient, registerClient } from '@/lib/ask/oauth/store'
 import { logged } from '@/lib/log/route'
@@ -14,6 +14,7 @@ const bad = (error: string, description: string, status = 400) =>
 /** POST /api/mcp/oauth/register: dynamic client registration (RFC 7591), loopback redirects only (ENG-82) */
 async function handlePOST(req: Request) {
   if (!mcpOn() || !fromThisComputer(req.headers)) return NOT_FOUND()
+  if (!originAllowed(req.headers)) return FORBIDDEN()
   if (!allow(req, 'mcp-register', 10)) return bad('temporarily_unavailable', 'Too many registrations. Try again in a few minutes.', 429)
 
   const text = await req.text().catch(() => '')

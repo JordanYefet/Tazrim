@@ -119,6 +119,33 @@ describe('who gets an answer', () => {
   })
 })
 
+describe('origin check', () => {
+  const withHeaders = (extra: Record<string, string>) =>
+    new Request('http://localhost:3000/api/mcp', {
+      method: 'POST',
+      headers: { host: 'localhost:3000', 'content-type': 'application/json', accept: 'application/json, text/event-stream', ...extra },
+      body: JSON.stringify(INIT),
+    })
+  it('an evil Origin is 403 even with a valid token; a loopback Origin or none is fine', async () => {
+    const { accessToken } = await token()
+    const auth = { authorization: `Bearer ${accessToken}` }
+    expect((await route.POST(withHeaders({ ...auth, origin: 'https://evil.example' }))).status).toBe(403)
+    expect((await route.POST(withHeaders({ ...auth, origin: 'http://localhost:5173' }))).status).toBe(200)
+    expect((await route.POST(withHeaders({ ...auth }))).status).toBe(200)
+  })
+  it('a Host that is not loopback is refused', async () => {
+    const { accessToken } = await token()
+    const res = await route.POST(withHeaders({ authorization: `Bearer ${accessToken}`, host: 'evil.example', 'x-forwarded-host': 'localhost:3000' }))
+    expect([403, 404]).toContain(res.status)
+    expect(res.status).not.toBe(200)
+  })
+  it('GET and DELETE are checked too', async () => {
+    const h = { host: 'localhost:3000', origin: 'https://evil.example' }
+    expect((await route.GET(new Request('http://localhost:3000/api/mcp', { headers: h }))).status).toBe(403)
+    expect((await route.DELETE(new Request('http://localhost:3000/api/mcp', { method: 'DELETE', headers: h }))).status).toBe(403)
+  })
+})
+
 describe('tools/call', () => {
   it('runs monthly_totals on the database', async () => {
     const { accessToken } = await token()
