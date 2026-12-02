@@ -83,7 +83,7 @@ export async function spendingByCategoryTool(input: SpendingByCategoryInput) {
   let compareRange: MonthRange | undefined
   if (input.compare_from !== undefined || input.compare_to !== undefined) {
     if (input.compare_from === undefined || input.compare_to === undefined) {
-        throw new AskInputError('compare_from and compare_to go together')
+      throw new AskInputError('compare_from and compare_to go together')
     }
     compareRange = assertRange(input.compare_from, input.compare_to)
   }
