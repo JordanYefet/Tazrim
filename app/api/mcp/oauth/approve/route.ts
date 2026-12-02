@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { isAuthRequired } from '@/lib/auth/config'
 import { confirmSignedInPerson, type ConfirmProof } from '@/lib/auth/confirm'
 import { adminOr403, currentSession, fail } from '@/lib/auth/http'
-import { NOT_FOUND, mcpOn } from '@/lib/ask/gate'
+import { NOT_FOUND, UNSUPPORTED_MEDIA, isJsonRequest, mcpOn } from '@/lib/ask/gate'
 import { checkAuthorizeRequest, redirectWith, type AuthorizeParams } from '@/lib/ask/oauth/authorize'
 import { createCode } from '@/lib/ask/oauth/store'
 import { logged } from '@/lib/log/route'
@@ -19,6 +19,7 @@ const BODY_MAX = 16 * 1024
  */
 async function handlePOST(req: Request) {
   if (!mcpOn() || !isAuthRequired()) return NOT_FOUND()
+  if (!isJsonRequest(req.headers)) return UNSUPPORTED_MEDIA()
   const session = await currentSession()
   if (!session) return fail(401, 'צריך להתחבר מחדש', 'SIGNED_OUT')
   const notAdmin = adminOr403(session)

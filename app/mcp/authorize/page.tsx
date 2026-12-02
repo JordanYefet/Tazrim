@@ -1,6 +1,7 @@
 import { notFound, redirect } from 'next/navigation'
 import { isAuthRequired } from '@/lib/auth/config'
 import { currentSession } from '@/lib/auth/http'
+import { hasOwnPassword } from '@/lib/auth/household'
 import { mcpOn } from '@/lib/ask/gate'
 import { checkAuthorizeRequest } from '@/lib/ask/oauth/authorize'
 import { AuthShell, BrandMark } from '@/components/auth/auth-shell'
@@ -53,6 +54,7 @@ export default async function AuthorizePage({ searchParams }: { searchParams: Pr
     <AuthShell>
       <ApproveCard
         clientName={check.clientName}
+        hasPassword={await hasOwnPassword(session.personId)}
         request={{
           client_id: check.clientId,
           redirect_uri: check.redirectUri,

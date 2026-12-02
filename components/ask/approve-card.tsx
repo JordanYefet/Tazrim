@@ -28,7 +28,7 @@ function backTo(uri: string, params: Record<string, string | undefined>): string
  * Approve an AI app's connection (ENG-82): which app asks, what it can read, and the person's passkey
  * or password to confirm. Same card as the sign-in page; cancel sends the app `access_denied`.
  */
-export function ApproveCard({ clientName, request }: { clientName: string; request: Request }) {
+export function ApproveCard({ clientName, request, hasPassword }: { clientName: string; request: Request; hasPassword: boolean }) {
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -88,22 +88,24 @@ export function ApproveCard({ clientName, request }: { clientName: string; reque
         </button>
       </div>
 
-      <form onSubmit={e => { e.preventDefault(); approve(true) }} className="space-y-3 border-t pt-4" aria-label="אישור עם סיסמה">
-        <label className="block space-y-1.5">
-          <span className="text-sm font-medium">או הסיסמה שלך</span>
-          <input
-            type="password"
-            dir="ltr"
-            autoComplete="current-password"
-            value={password}
-            onChange={e => setPassword(e.target.value)}
-            disabled={busy}
-            aria-invalid={!!error || undefined}
-            className={cn(inputClass, error && 'border-destructive')}
-          />
-        </label>
-        <button type="submit" disabled={busy || !password} className={ghostButton}>אישור עם סיסמה</button>
-      </form>
+      {hasPassword && (
+        <form onSubmit={e => { e.preventDefault(); approve(true) }} className="space-y-3 border-t pt-4" aria-label="אישור עם סיסמה">
+          <label className="block space-y-1.5">
+            <span className="text-sm font-medium">או הסיסמה שלך</span>
+            <input
+              type="password"
+              dir="ltr"
+              autoComplete="current-password"
+              value={password}
+              onChange={e => setPassword(e.target.value)}
+              disabled={busy}
+              aria-invalid={!!error || undefined}
+              className={cn(inputClass, error && 'border-destructive')}
+            />
+          </label>
+          <button type="submit" disabled={busy || !password} className={ghostButton}>אישור עם סיסמה</button>
+        </form>
+      )}
 
       {error && (
         <p className={cn(errorText, 'flex items-center gap-1.5')} role="alert">

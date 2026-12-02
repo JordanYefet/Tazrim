@@ -6,6 +6,7 @@ import { getClient } from './store'
 export const REDIRECT_MAX = 200
 export const REDIRECT_COUNT_MAX = 5
 export const STATE_MAX = 500
+const CODE_CHALLENGE = /^[A-Za-z0-9_-]{43}$/
 
 /** http on this computer only: 127.0.0.1, localhost or [::1], any port and path; no fragment, no user:pass@ */
 export function isLoopbackRedirect(uri: unknown): uri is string {
@@ -33,7 +34,8 @@ export async function checkAuthorizeRequest(p: AuthorizeParams): Promise<Authori
   const redirectUri = str(p.redirect_uri)
   const codeChallenge = str(p.code_challenge)
   const state = str(p.state)
-  if (!clientId || !redirectUri || !codeChallenge || codeChallenge.length > 200) return { ok: false }
+  // An S256 challenge is the base64url of a SHA-256 digest: exactly 43 characters
+  if (!clientId || !redirectUri || !codeChallenge || !CODE_CHALLENGE.test(codeChallenge)) return { ok: false }
   if (p.code_challenge_method !== 'S256' || p.response_type !== 'code') return { ok: false }
   if (state !== undefined && state.length > STATE_MAX) return { ok: false }
   if (!isLoopbackRedirect(redirectUri)) return { ok: false }

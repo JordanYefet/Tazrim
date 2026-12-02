@@ -39,6 +39,16 @@ export function originAllowed(headers: Headers): boolean {
   return origin === null || LOOPBACK_ORIGIN.test(origin)
 }
 
+/** Does the request declare a JSON body? (A cross-site form cannot send application/json without a preflight.) */
+export function isJsonRequest(headers: Headers): boolean {
+  return /^application\/json\s*(;|$)/i.test(headers.get('content-type') ?? '')
+}
+
+/** What a body of another content type gets */
+export function UNSUPPORTED_MEDIA(): Response {
+  return Response.json({ error: 'Send application/json' }, { status: 415 })
+}
+
 /** What a refused Origin or Host gets */
 export function FORBIDDEN(): Response {
   return Response.json({ error: 'Forbidden' }, { status: 403 })

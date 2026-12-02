@@ -279,6 +279,16 @@ describe('options and approve', () => {
     expect(a.status).toBe(200)
     expect(await a.json()).toEqual({ passkey: null })
   })
+  it('approve and options need a JSON body: any other content type is 415', async () => {
+    await signInAs('admin')
+    const clientId = await newClient()
+    const body = JSON.stringify(approveBody(clientId, { password: 'correct horse 42' }))
+    for (const type of ['text/plain', 'application/x-www-form-urlencoded', undefined]) {
+      expect((await r.approve.POST(req('/api/mcp/oauth/approve', { method: 'POST', type, body }))).status).toBe(415)
+      expect((await r.options.POST(req('/api/mcp/oauth/options', { method: 'POST', type, body: '{}' }))).status).toBe(415)
+    }
+    expect((await approve(approveBody(clientId, { password: 'correct horse 42' }))).status).toBe(200)
+  })
   it('a member gets 403 ADMIN_ONLY, signed out 401', async () => {
     const clientId = await newClient()
     expect((await approve(approveBody(clientId, { password: 'member pass 42' }))).status).toBe(401)
@@ -346,10 +356,10 @@ describe('checkAuthorizeRequest', () => {
   it('accepts a good request, names the client, and rejects each bad part', async () => {
     const { checkAuthorizeRequest } = await import('../oauth/authorize')
     const clientId = await newClient()
-    const good = { client_id: clientId, redirect_uri: REDIRECT, state: 's', code_challenge: 'abc', code_challenge_method: 'S256', response_type: 'code' }
+    const good = { client_id: clientId, redirect_uri: REDIRECT, state: 's', code_challenge: challengeOf(VERIFIER), code_challenge_method: 'S256', response_type: 'code' }
     const ok = await checkAuthorizeRequest(good)
     expect(ok).toMatchObject({ ok: true, clientName: 'Test App' })
-    for (const bad of [{ client_id: 'x' }, { redirect_uri: 'http://127.0.0.1:1/z' }, { code_challenge_method: 'plain' }, { response_type: 'token' }, { code_challenge: '' }, { state: 'a'.repeat(501) }, { client_id: undefined }]) {
+    for (const bad of [{ client_id: 'x' }, { redirect_uri: 'http://127.0.0.1:1/z' }, { code_challenge_method: 'plain' }, { response_type: 'token' }, { code_challenge: '' }, { code_challenge: 'abc' }, { code_challenge: challengeOf(VERIFIER) + 'a' }, { code_challenge: 'a'.repeat(42) + '+' }, { state: 'a'.repeat(501) }, { client_id: undefined }]) {
       expect((await checkAuthorizeRequest({ ...good, ...bad })).ok).toBe(false)
     }
     // state is optional
