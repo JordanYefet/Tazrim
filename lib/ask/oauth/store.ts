@@ -111,8 +111,9 @@ export async function exchangeCode(p: {
 }
 
 async function isAdmin(personId: string): Promise<boolean> {
-  const person = await prisma.person.findUnique({ where: { id: personId }, select: { role: true } })
-  return person?.role === 'admin'
+  const person = await prisma.person.findUnique({ where: { id: personId }, select: { role: true, owner: true } })
+  // The owner is an admin whatever the role says (as sessions treat them)
+  return Boolean(person && (person.owner || person.role === 'admin'))
 }
 
 /** Rotates both tokens; the old pair stops working. */

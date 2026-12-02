@@ -141,6 +141,19 @@ describe('tokens', () => {
   })
 })
 
+describe('owner counts as admin, like sessions', () => {
+  it('an owner whose role says member can refresh and verify', async () => {
+    const { tokens } = await connect()
+    await prisma.person.update({ where: { id: 'p1' }, data: { role: 'member', owner: true } })
+    expect(await store.verifyAccess(tokens.accessToken)).not.toBeNull()
+    const next = await store.refresh({ refreshToken: tokens.refreshToken, clientId: (await prisma.mcpClient.findFirstOrThrow()).id })
+    expect(next).not.toBeNull()
+    expect(await store.verifyAccess(next!.accessToken)).not.toBeNull()
+    await prisma.person.update({ where: { id: 'p1' }, data: { owner: false } })
+    expect(await store.verifyAccess(next!.accessToken)).toBeNull()
+  })
+})
+
 describe('listing and cleanup', () => {
   it('lists connections with ISO dates and person name', async () => {
     await connect()
