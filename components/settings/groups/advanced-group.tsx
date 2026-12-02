@@ -40,7 +40,7 @@ export async function AdvancedGroup() {
     egressAllowed ? getEgressView().catch(() => null) : null,
     show.has('signin') ? getAppSettingsView() : null,
     show.has('ask')
-      ? Promise.all([getAppSettingsView(), listConnections()]).then(([v, connections]) => ({ enabled: v.mcp.value, locked: v.mcp.locked, address: `${issuer()}/api/mcp`, connections }))
+      ? Promise.all([getAppSettingsView(), listConnections()]).then(([v, connections]) => ({ enabled: v.mcp.value, locked: v.mcp.locked, address: `${issuer()}/api/mcp`, connections: admin ? connections : [] }))
       : null,
     session ? hasOwnPassword(session.personId) : false,
   ])

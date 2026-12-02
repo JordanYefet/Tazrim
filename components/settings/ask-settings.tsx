@@ -47,7 +47,8 @@ export function AskSettings({ initial }: { initial: AskView }) {
         throw new Error(data.error ?? GENERIC_ERROR)
       }
       const fresh = await fetch('/api/settings/mcp')
-      if (fresh.ok) setView(await fresh.json())
+      if (!fresh.ok) throw new Error(GENERIC_ERROR)
+      setView(await fresh.json())
       return true
     } catch (e) {
       setError((e as Error).message)
@@ -67,7 +68,7 @@ export function AskSettings({ initial }: { initial: AskView }) {
   }
 
   async function remove(c: AskConnection) {
-    const ok = await confirm({ title: `להסיר את ${c.clientName}? הגישה שלה נעצרת מיד.`, confirmLabel: 'הסרה' })
+    const ok = await confirm({ title: (<>להסיר את <bdi>{c.clientName}</bdi>? הגישה שלה נעצרת מיד.</>), confirmLabel: 'הסרה' })
     if (ok) await call(`/api/settings/mcp/connections/${encodeURIComponent(c.id)}`, 'DELETE')
   }
 
@@ -103,7 +104,7 @@ export function AskSettings({ initial }: { initial: AskView }) {
         </div>
       </SettingCard>
 
-      <section aria-disabled={!enabled} className={cn('space-y-5 rounded-2xl surface p-4 transition-opacity duration-fast md:p-5', !enabled && 'opacity-50')}>
+      <section aria-disabled={!enabled} className={cn('space-y-5 rounded-2xl surface p-4 md:p-5', !enabled && 'opacity-50')}>
         <div className="space-y-1.5">
           <h2 className="text-[0.9375rem] font-semibold">כתובת החיבור (רק מהמחשב הזה)</h2>
           <CopyLine text={view.address} />
@@ -117,14 +118,14 @@ export function AskSettings({ initial }: { initial: AskView }) {
               {view.connections.map(c => (
                 <li key={c.id} className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-medium" dir="auto">
-                      {c.clientName} · {c.personName}
+                    <p className="truncate text-sm font-medium">
+                      <bdi>{c.clientName}</bdi> · <bdi>{c.personName}</bdi>
                     </p>
                     <p className="text-[0.8125rem] text-muted-foreground">
                       חוברה ב־{formatDate(c.createdAt)} · שימוש אחרון {formatDate(c.lastUsedAt)}
                     </p>
                   </div>
-                  <button type="button" disabled={busy || !enabled} onClick={() => remove(c)} className={cn(secondaryButton, 'shrink-0')}>
+                  <button type="button" disabled={busy || !enabled} onClick={() => remove(c)} aria-label={`הסרה: ${c.clientName}`} className={cn(secondaryButton, 'shrink-0')}>
                     הסרה
                   </button>
                 </li>
