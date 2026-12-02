@@ -386,6 +386,8 @@ model Person {
   passkeys         Passkey[]
   sessions         Session[]
   preferences      PersonPreference[]
+  mcpAuthCodes     McpAuthCode[]
+  mcpConnections   McpConnection[]
 }
 
 /// A person's own choices, the same on every device they sign in on (the page background).
@@ -505,4 +507,48 @@ model BankCredential {
   updatedAt DateTime @updatedAt
 
   @@index([accountId])
+}
+
+/// An app that registered itself to connect to Ask Tazrim (MCP, ENG-82). The id is the OAuth client_id.
+/// Unused registrations are swept after a day.
+model McpClient {
+  id           String          @id @default(uuid())
+  name         String
+  /// JSON array of the redirect URIs it registered
+  redirectUris String
+  createdAt    DateTime        @default(now())
+  codes        McpAuthCode[]
+  connections  McpConnection[]
+}
+
+/// A one-minute, single-use authorization code. Only its SHA-256 is stored.
+model McpAuthCode {
+  id            String    @id @default(uuid())
+  codeHash      String    @unique
+  clientId      String
+  client        McpClient @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  personId      String
+  person        Person    @relation(fields: [personId], references: [id], onDelete: Cascade)
+  redirectUri   String
+  /// PKCE: base64url(sha256(verifier)), no padding
+  codeChallenge String
+  expiresAt     DateTime
+  createdAt     DateTime  @default(now())
+}
+
+/// An approved app: hashed access and refresh tokens. Deleting it (or the person) cuts the app off at once.
+model McpConnection {
+  id               String    @id @default(uuid())
+  clientId         String
+  client           McpClient @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  personId         String
+  person           Person    @relation(fields: [personId], references: [id], onDelete: Cascade)
+  /// The app's name as it was when approved, shown in Settings
+  clientName       String
+  accessHash       String    @unique
+  accessExpiresAt  DateTime
+  refreshHash      String    @unique
+  refreshExpiresAt DateTime
+  createdAt        DateTime  @default(now())
+  lastUsedAt       DateTime  @default(now())
 }
