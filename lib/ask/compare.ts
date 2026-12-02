@@ -27,6 +27,8 @@ export interface Comparison {
   a: { from: string; to: string; total: number }
   b: { from: string; to: string; total: number }
   delta: number
+  /** always 'b minus a': a negative delta means b is lower than a */
+  deltaMeaning: 'b minus a'
   categories: {
     name: string
     a: number
@@ -232,6 +234,7 @@ export function comparePeriods(
     a: { from: a.from, to: a.to, total: fromAgorot(totalA) },
     b: { from: b.from, to: b.to, total: fromAgorot(totalB) },
     delta: fromAgorot(delta),
+    deltaMeaning: 'b minus a',
     categories,
     annotations,
     check: { sumOfCategoryDeltas: fromAgorot(sumOfCategoryDeltas), equalsDelta: true },

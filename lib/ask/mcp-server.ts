@@ -20,12 +20,17 @@ export const INSTRUCTIONS = [
   'Never add up transactions yourself: use the totals tools (monthly_totals, spending_by_category, compare_periods).',
   "Repeat each result's notes to the user; they hold caveats such as missing months.",
   'When an income source looks interrupted (it appears in only some of the window months), ask the user instead of guessing.',
+  "Affordability questions ('can we afford X', 'what if we spend/earn Y') are answered only with project_what_if: put each planned expense in one_off (direction 'out', on its date) and every income or expense change the user mentions in add_income/add_expense. Answer from scenario.lowPoint, scenario.tight and newlyTight next to baseline.",
+  'Never add, subtract or take a percentage of any balance or amount from get_projection yourself. A one-off changes every later month, which only project_what_if computes.',
+  "compare_periods: a is the earlier (baseline) period, b is the period being explained; delta = b − a. For 'why were the cards lower this month than last month', a = last month, b = this month.",
 ].join('\n')
 
 const month = z.string().describe('Month as YYYY-MM')
 const date = z.string().describe('Date as YYYY-MM-DD')
 const scope = z.enum(['all', 'bank', 'cards']).describe("'bank', 'cards' (card charges by billing month) or 'all' (household cash flow)")
 const kind = z.enum(['expense', 'income']).optional()
+const baselineMonth = z.string().describe('Baseline (earlier) period, YYYY-MM')
+const explainedMonth = z.string().describe('Period being explained (later), YYYY-MM')
 
 const SCOPES_TEXT =
   "Scope 'bank' is the bank accounts, 'cards' is card charges counted in their billing month, and 'all' is household cash flow: the bank's card payments are replaced by the card charges, so nothing is counted twice."
@@ -106,8 +111,8 @@ export function createAskServer(): McpServer {
     'compare_periods',
     {
       title: 'Compare two periods',
-      description: `Compares period A with period B in ILS: both totals, the delta, and the delta explained by category. The category deltas add up exactly to the delta. kind is 'expense' (default) or 'income'. ${SCOPES_TEXT} ${NOTES_TEXT}`,
-      inputSchema: { a_from: month, a_to: month, b_from: month, b_to: month, scope, kind },
+      description: `Compares period A (the earlier, baseline period) with period B (the period being explained) in ILS: both totals and delta = B − A, explained by category. The category deltas add up exactly to the delta. kind is 'expense' (default) or 'income'. ${SCOPES_TEXT} ${NOTES_TEXT}`,
+      inputSchema: { a_from: baselineMonth, a_to: baselineMonth, b_from: explainedMonth, b_to: explainedMonth, scope, kind },
       annotations: READ_ONLY,
     },
     a => run('compare_periods', () => comparePeriodsTool(a))
@@ -159,7 +164,7 @@ export function createAskServer(): McpServer {
     'get_projection',
     {
       title: 'Balance projection',
-      description: `Projects the bank balance month by month in ILS, with the low point and its date, tight months, and the assumptions: the history window, recurring items, everyday medians per category, and income and expense sources with stable keys and how many window months each appeared in. Call it before project_what_if and read the assumptions. ${NOTES_TEXT}`,
+      description: `Projects the bank balance month by month in ILS, with the low point and its date, tight months, and the assumptions: the history window, recurring items, everyday medians per category, and income and expense sources with stable keys and how many window months each appeared in. Call it before project_what_if and read the assumptions. This is the baseline only. It does not answer 'can we afford X': for any planned expense or income change, call project_what_if with it next. Do not adjust these balances yourself. ${NOTES_TEXT}`,
       annotations: READ_ONLY,
     },
     () => run('get_projection', () => getProjectionTool())
@@ -170,6 +175,7 @@ export function createAskServer(): McpServer {
     {
       title: 'What-if projection',
       description:
+        `Use this for every affordability or 'what if' question. Example: {one_off:[{name:'Trip',amount:20000,date:'2027-08-01',direction:'out'}], add_income:[{name:'Salary back',monthly:9000,from:'2027-01-01',replaces:'income:<key from get_projection>'}], target_month:'2027-08'}. Answer from scenario.lowPoint, scenario.atTarget, scenario.tight and newlyTight compared with baseline. ` +
         `Recomputes the projection with adjustments and returns it next to the baseline; nothing is saved. Amounts are in ILS. Call get_projection first and read its assumptions. ` +
         `If an income stopped and restarted, use 'replaces' with that source's key from get_projection on an add_income item; a replaced source's history amount returns after the item's 'to'. ` +
         `If it is unclear what the user means, ask the user instead of guessing. ${NOTES_TEXT}`,

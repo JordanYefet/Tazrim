@@ -92,6 +92,22 @@ describe('who gets an answer', () => {
     const names = (await list.json()).result.tools.map((t: { name: string }) => t.name)
     expect([...names].sort()).toEqual([...TEN].sort())
   })
+  it('steers the model: affordability only through project_what_if, never hand arithmetic, compare a/b', async () => {
+    const { accessToken } = await token()
+    const init = await (await route.POST(post(INIT, { token: accessToken }))).json()
+    const text: string = init.result.instructions
+    expect(text).toContain("Affordability questions ('can we afford X', 'what if we spend/earn Y') are answered only with project_what_if")
+    expect(text).toContain('Never add, subtract or take a percentage of any balance or amount from get_projection yourself.')
+    expect(text).toContain('compare_periods: a is the earlier (baseline) period, b is the period being explained; delta = b − a.')
+    const list = await (await route.POST(post(rpc('tools/list', undefined, 2), { token: accessToken }))).json()
+    const tool = (n: string) => list.result.tools.find((t: { name: string }) => t.name === n)
+    expect(tool('get_projection').description).toContain("It does not answer 'can we afford X'")
+    expect(tool('project_what_if').description.startsWith('Use this for every affordability or')).toBe(true)
+    expect(tool('compare_periods').description).toContain('Compares period A (the earlier, baseline period) with period B (the period being explained)')
+    const props = tool('compare_periods').inputSchema.properties
+    expect(props.a_from.description).toBe('Baseline (earlier) period, YYYY-MM')
+    expect(props.b_to.description).toBe('Period being explained (later), YYYY-MM')
+  })
   it('after revokeConnection: 401', async () => {
     const { accessToken, connectionId } = await token()
     expect((await route.POST(post(INIT, { token: accessToken }))).status).toBe(200)

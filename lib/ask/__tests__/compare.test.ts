@@ -68,6 +68,7 @@ describe('comparePeriods', () => {
       card(200, 'Fun', 'GAMECO', '2030-02-20'),
     ])
     const c = comparePeriods(data, { a: A, b: B, scope: 'cards', kind: 'expense' })
+    expect(c.deltaMeaning).toBe('b minus a')
     expect(c.a.total).toBe(15000)
     expect(c.b.total).toBe(4700)
     expect(c.delta).toBe(-10300)

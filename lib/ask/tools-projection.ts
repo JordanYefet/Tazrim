@@ -153,6 +153,7 @@ export async function getProjectionTool(opts: ToolOptions = {}) {
     `Everyday amounts are the monthly median of the ${window.months} complete months from ${window.from} to ${window.to}`,
     'The first row is the latest data month, counting only what is still to come in it; months already past today are projected too',
     'Source keys can be used with project_what_if: replaces and drop_series',
+    'To test a planned expense or an income change, call project_what_if; do not subtract or add amounts to these balances yourself.',
   ]
   for (const s of all) {
     if (s.direction === 'in' && s.kind === 'everyday' && s.monthsSeen !== null && s.monthsSeen < s.windowMonths - 2) {

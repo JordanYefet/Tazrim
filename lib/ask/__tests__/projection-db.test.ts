@@ -57,6 +57,7 @@ describe('get_projection', () => {
     expect(res.assumptions.window.months).toBe(6)
     expect(res.notes.some(n => n.includes("Income source 'משכורת' appeared in only 3 of 6 months") && n.includes('replaces'))).toBe(true)
     expect(res.truncated).toBe(false)
+    expect(res.notes).toContain('To test a planned expense or an income change, call project_what_if; do not subtract or add amounts to these balances yourself.')
     expect(JSON.stringify(res)).not.toMatch(/private note|REF123456/)
     // RENTCO is a recurring series, with the stable key the what-if tool accepts
     expect(res.assumptions.recurring.map(r => r.name)).toEqual(['RENTCO'])
