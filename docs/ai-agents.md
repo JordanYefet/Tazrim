@@ -1,68 +1,68 @@
-# AI assistant
+# עוזר AI
 
-[Back to README](../README.md)
+[חזרה ל-README](../README.md)
 
-## What it is
+## מה זה
 
-Tazrim can answer questions about your money through an AI assistant, for example Claude or a model that runs on your computer. The assistant calls a small set of read-only tools inside Tazrim. The tools do the math (totals, differences, the projection). The assistant only explains.
+תזרים יכול לענות על שאלות על הכסף שלכם דרך עוזר AI, למשל Claude או מודל שרץ על המחשב. העוזר קורא לכלים קטנים בתוך תזרים, והם לקריאה בלבד. הכלים עושים את החישוב (סכומים, הפרשים, התחזית). העוזר רק מסביר.
 
-It is off by default. It reads your data and never changes it.
+זה כבוי כברירת מחדל. העוזר קורא את הנתונים ולא משנה אותם.
 
-## What leaves the machine
+## מה יוצא מהמחשב
 
-- The Tazrim database never leaves your computer.
-- When you ask a question, the results of the tools the assistant called are sent to the AI provider you connected. They are small: totals, differences and short lists of rows, not whole tables.
-- Merchant names and transaction descriptions are included when the question needs them.
-- Never returned: bank or card passwords or anything from the vault, account or card numbers, notes and uploaded file names, sessions and tokens.
-- The only fully local option is a local model (see [Local models](#local-models)). Smaller models answer worse.
-- If you use a Claude account, check its privacy settings for whether your chats may be used to improve models.
+- בסיס הנתונים של תזרים לא יוצא מהמחשב.
+- כששואלים שאלה, תוצאות הכלים שהעוזר הפעיל נשלחות לספק ה-AI שחיברתם. הן קטנות: סכומים, הפרשים ורשימות קצרות של שורות, לא טבלאות שלמות.
+- שמות בתי עסק ותיאורי תנועות נכללים כשהשאלה צריכה אותם.
+- לא מוחזר אף פעם: סיסמאות של בנקים וכרטיסים או כל דבר מהכספת, מספרי חשבון וכרטיס, הערות ושמות של קבצים שהועלו, וגם סשנים וטוקנים.
+- האפשרות היחידה שנשארת כולה על המחשב היא מודל מקומי (ראו [מודלים מקומיים](#מודלים-מקומיים)). מודלים קטנים עונים פחות טוב.
+- אם יש לכם חשבון Claude, בדקו בהגדרות הפרטיות שלו אם מותר להשתמש בשיחות שלכם לשיפור מודלים.
 
-## Turning it on
+## הפעלה
 
-1. Open **Settings → Advanced** and find **עוזר AI**.
-2. Turn the switch on. Only admins can.
+1. פותחים **הגדרות ← מתקדם ← עוזר AI**.
+2. מדליקים את המתג. רק מנהל/ת יכולים.
 
-To lock it on, put `TAZRIM_MCP=1` in `.env`. The switch then shows as locked, like other settings that `.env` decides.
+כדי לנעול אותו דלוק, מוסיפים `TAZRIM_MCP=1` ל-`.env`. המתג יוצג נעול, כמו הגדרות אחרות ש-`.env` קובע.
 
-The same section lists the connected apps, with a remove button for each. Turning the switch off revokes all of them at once.
+באותו חלק מופיעה רשימת האפליקציות המחוברות, עם כפתור הסרה לכל אחת. כיבוי המתג מבטל את כולן בבת אחת.
 
-## Connection address
+## כתובת החיבור
 
-`http://localhost:3000/api/mcp`. If you changed `TAZRIM_PORT`, use that port instead of 3000.
+`http://localhost:3000/api/mcp`. אם שיניתם את `TAZRIM_PORT`, משתמשים בפורט הזה במקום 3000.
 
-It works only from the computer Tazrim runs on. It is refused from the phone address, from the home network and from the HTTPS name, even with a valid sign-in.
+זה עובד רק מהמחשב שתזרים רץ עליו. הכתובת נדחית מכתובת הטלפון, מהרשת הביתית ומשם ה-HTTPS, גם עם אישור תקף.
 
-## The locked session
+## הסשן הנעול
 
-This is a dedicated Claude Code session that can only call the Tazrim tools. You can open it from your phone.
+זה סשן ייעודי של Claude Code שיכול להפעיל רק את הכלים של תזרים. אפשר לפתוח אותו מהטלפון.
 
-1. Copy the folder `examples/ask-session` to a new, empty folder, for example `~/tazrim-ask`. Keep that folder empty apart from the template.
-2. Run `claude` in it. Claude Code asks once whether you trust the folder. Say yes: the folder's settings only apply after that.
-3. In the session, run `/mcp`, pick **tazrim** and choose **Authenticate**. You can also run `claude mcp login tazrim`.
-4. A browser opens on Tazrim's approve page. Sign in if needed and approve with your passkey or password. Only admins can approve.
-5. Ask your question.
+1. מעתיקים את התיקייה `examples/ask-session` לתיקייה חדשה וריקה, למשל `~/tazrim-ask`. משאירים בה רק את התבנית.
+2. מריצים `claude` בתיקייה. Claude Code שואל פעם אחת אם סומכים על התיקייה. עונים כן: ההגדרות של התיקייה חלות רק אחרי זה.
+3. בסשן מריצים `/mcp`, בוחרים **tazrim** ולוחצים **Authenticate**. אפשר גם להריץ `claude mcp login tazrim`.
+4. נפתח דפדפן בעמוד האישור של תזרים. נכנסים אם צריך, ומאשרים עם מפתח (passkey) או סיסמה. רק מנהל/ת יכולים לאשר.
+5. שואלים.
 
-Sign-in needs an interactive session. `claude -p` cannot do it.
+הכניסה דורשת סשן אינטראקטיבי. `claude -p` לא יכול להיכנס.
 
-From then on, start the session like this:
+מכאן מפעילים את הסשן כך:
 
 ```bash
 claude --strict-mcp-config --mcp-config .mcp.json
 ```
 
-This keeps your other MCP servers and connectors (email and calendar, for example) out of the session. Without it they would still be available there.
+כך שרתי MCP וחיבורים אחרים שלכם (למשל מייל ויומן) לא זמינים בסשן. בלעדיו הם היו זמינים גם שם.
 
-The template (`.mcp.json`, `.claude/settings.json` and `CLAUDE.md`) allows only the Tazrim tools and removes the built-in ones: shell, reading and writing files, web, sub-agents and so on. `CLAUDE.md` tells the assistant to answer only from the tools, to say the period of every answer and to repeat the tools' notes.
+התבנית (`.mcp.json`, `.claude/settings.json` ו-`CLAUDE.md`) מתירה רק את הכלים של תזרים ומסירה את הכלים המובנים: מעטפת, קריאה וכתיבה של קבצים, רשת, סוכני משנה ועוד. `CLAUDE.md` מורה לעוזר לענות רק מהכלים, לציין את התקופה של כל תשובה ולחזור על ההערות של הכלים.
 
-These deny rules are not a hard sandbox. They remove tools from the session. They do not isolate your machine.
+כללי החסימה האלה אינם ארגז חול מלא. הם מסירים כלים מהסשן, והם לא מבודדים את המחשב.
 
-To reach it from the phone, use Claude Code's remote control to open the session from the Claude app.
+כדי להגיע אליו מהטלפון, משתמשים בשליטה מרחוק (remote control) של Claude Code כדי לפתוח את הסשן מאפליקציית Claude.
 
-If sign-in is off (development on demo data, `TAZRIM_AUTH=off`), the computer needs no approval.
+אם הכניסה כבויה (פיתוח על נתוני דמו, `TAZRIM_AUTH=off`), אין צורך באישור מהמחשב הזה.
 
 ## Claude Desktop
 
-Claude Desktop connects through the `mcp-remote` bridge. Add this to its config file, `claude_desktop_config.json`:
+Claude Desktop מתחבר דרך הגשר `mcp-remote`. מוסיפים את זה לקובץ ההגדרות שלו, `claude_desktop_config.json`:
 
 ```json
 {
@@ -75,45 +75,45 @@ Claude Desktop connects through the `mcp-remote` bridge. Add this to its config 
 }
 ```
 
-Restart Claude Desktop. The first time, a browser opens on the same approve page. This needs Node.js, because of `npx`.
+מפעילים מחדש את Claude Desktop. בפעם הראשונה נפתח דפדפן באותו עמוד אישור. צריך Node.js בגלל `npx`.
 
-## Local models
+## מודלים מקומיים
 
-A local model is the only way to keep everything on your computer. Smaller models make more mistakes, so check important numbers in the app.
+מודל מקומי הוא הדרך היחידה להשאיר הכול על המחשב. מודלים קטנים טועים יותר, ולכן כדאי לבדוק באפליקציה מספרים חשובים.
 
-Apps such as LM Studio, or an MCP-capable client for Ollama, connect through the same bridge:
+אפליקציות כמו LM Studio, או לקוח של Ollama שתומך ב-MCP, מתחברות דרך אותו גשר:
 
 ```bash
 npx mcp-remote http://localhost:3000/api/mcp
 ```
 
-`mcp-remote` opens the same browser approval. Use it as the command of the MCP server in the app's settings.
+`mcp-remote` פותח את אותו אישור בדפדפן. משתמשים בו כפקודה של שרת ה-MCP בהגדרות האפליקציה.
 
-## The tools
+## הכלים
 
-- `list_accounts`: the accounts and the dates their data covers. No numbers.
-- `list_categories`: the category names and their kind.
-- `monthly_totals`: income, expenses and net per month.
-- `spending_by_category`: totals per category, optionally against another period.
-- `compare_periods`: two periods side by side, with the difference explained by category. The parts add up to the difference.
-- `search_transactions`: rows by text, date, account, category or amount, at most 100.
-- `list_recurring`: recurring charges and income, and whether any went up.
-- `list_unusual`: unusual transactions you have not dismissed, with the reason.
-- `get_projection`: the expected balance month by month, the low point and the assumptions behind it.
-- `project_what_if`: the projection with changes, next to the baseline. Nothing is saved.
+- `list_accounts`: החשבונות והתאריכים שהנתונים שלהם מכסים. בלי מספרים.
+- `list_categories`: שמות הקטגוריות והסוג שלהן.
+- `monthly_totals`: הכנסות, הוצאות ונטו לכל חודש.
+- `spending_by_category`: סכומים לפי קטגוריה, ואפשר מול תקופה אחרת.
+- `compare_periods`: שתי תקופות זו מול זו, עם ההפרש מפורט לפי קטגוריה. החלקים מסתכמים בדיוק להפרש.
+- `search_transactions`: שורות לפי טקסט, תאריך, חשבון, קטגוריה או סכום, עד 100.
+- `list_recurring`: חיובים והכנסות קבועים, והאם משהו התייקר.
+- `list_unusual`: תנועות חריגות שלא סילקתם, עם הסיבה.
+- `get_projection`: היתרה הצפויה חודש אחר חודש, הנקודה הנמוכה וההנחות שמאחוריה.
+- `project_what_if`: התחזית עם שינויים, ליד קו הבסיס. שום דבר לא נשמר.
 
-Every answer carries notes, such as a month still in progress or missing statements.
+כל תשובה מגיעה עם הערות, למשל חודש שעוד לא נגמר או דפי חשבון חסרים.
 
-Questions to try:
+שאלות לדוגמה:
 
-- Why were cards higher this month than last month?
-- What if we spend 9,000 in Paris in August, and her salary comes back in September?
-- Did any subscription go up?
-- Is anything unusual this month?
+- למה הכרטיסים יקרים יותר החודש מהחודש שעבר?
+- מה יקרה אם נוציא 9,000 על פריז באוגוסט, והמשכורת שלה תחזור בספטמבר?
+- האם משהו מהמנויים התייקר?
+- יש משהו חריג החודש?
 
-## Limits in v1
+## מגבלות בגרסה הראשונה
 
-- Read-only. The assistant cannot change categories or anything else.
-- Only from the computer Tazrim runs on.
-- No claude.ai or ChatGPT web connectors. They need a public address, and Tazrim does not open one.
-- Other household members asking questions comes later.
+- קריאה בלבד. העוזר לא יכול לשנות קטגוריות או כל דבר אחר.
+- רק מהמחשב שתזרים רץ עליו.
+- בלי מחברי אינטרנט של claude.ai או ChatGPT. הם צריכים כתובת ציבורית, ותזרים לא פותח כזו.
+- שאלות מבני בית אחרים יגיעו בהמשך.
