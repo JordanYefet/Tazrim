@@ -46,6 +46,20 @@ describe('maskLongNumbers: card numbers in space-separated groups', () => {
   })
 })
 
+describe('maskCardDigits and dates', () => {
+  it('leaves a year that equals a last four inside a date', () => {
+    expect(maskCardDigits('15/03/2026', ['2026'])).toBe('15/03/2026')
+    expect(maskCardDigits('2026-01-15', ['2026'])).toBe('2026-01-15')
+    expect(maskCardDigits('15.03.2026', ['2026'])).toBe('15.03.2026')
+    expect(maskCardDigits('כאל 2026', ['2026'])).toBe('כאל')
+  })
+  it('long numbers are masked before the last four, so no part of an account number is left', () => {
+    const tidy = (t: string) => maskCardDigits(maskLongNumbers(t), ['1234'])
+    expect(tidy('12-345-1234')).toBe('••••')
+    expect(tidy('SHOPCO 1234')).toBe('SHOPCO')
+  })
+})
+
 describe('maskCardDigits', () => {
   it('removes a known last four that stands alone, in any position', () => {
     expect(maskCardDigits('SHOPCO 4321', ['4321'])).toBe('SHOPCO')

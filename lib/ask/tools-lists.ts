@@ -48,7 +48,7 @@ async function loadAccounts(): Promise<AccountInfo[]> {
 }
 
 /** A description or merchant name as it leaves: the cards' last fours and long numbers masked */
-const tidy = (text: string, accounts: AccountInfo[]) => maskLongNumbers(maskCardDigits(text, accounts.map(a => a.cardLastFour).filter((x): x is string => !!x)))
+const tidy = (text: string, accounts: AccountInfo[]) => maskCardDigits(maskLongNumbers(text), accounts.map(a => a.cardLastFour).filter((x): x is string => !!x))
 
 const norm = (s: string) => s.trim().toLowerCase()
 

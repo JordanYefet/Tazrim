@@ -141,7 +141,7 @@ export function comparePeriods(
     let best = ''
     let n = 0
     for (const [d, c] of spellings.get(key) ?? []) if (c > n) { best = d; n = c }
-    return maskLongNumbers(maskCardDigits(best || key, rows.lastFours ?? []))
+    return maskCardDigits(maskLongNumbers(best || key), rows.lastFours ?? [])
   }
 
   const names = new Set([...catA.keys(), ...catB.keys()])

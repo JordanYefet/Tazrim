@@ -84,7 +84,7 @@ function seriesMonthsSeen(input: ProjectionInput, ids: string[], from: string, t
 }
 
 function sourcesOf(input: ProjectionInput, p: Ready, lastFours: string[] = []): Source[] {
-  const tidy = (text: string) => maskLongNumbers(maskCardDigits(text, lastFours))
+  const tidy = (text: string) => maskCardDigits(maskLongNumbers(text), lastFours)
   const window = p.window
   const byKey = new Map(input.series.map(s => [`series:${s.key}`, s]))
   const out: Source[] = p.items.map(i => {
@@ -147,7 +147,7 @@ export async function getProjectionTool(opts: ToolOptions = {}) {
   const recurringAll = projectedSeries(input.series)
   const recurring = recurringAll.slice(0, RECURRING_CAP).map(s => ({
     key: `series:${s.key}`,
-    name: maskLongNumbers(maskCardDigits(s.name, lastFours)),
+    name: maskCardDigits(maskLongNumbers(s.name), lastFours),
     cadence: s.cadence,
     monthlyAmount: money(s.monthlyAmount),
     nextDate: s.nextDate,

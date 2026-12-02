@@ -37,7 +37,7 @@ export function maskCardDigits(text: string, lastFours: string[]): string {
   let out = text
   for (const four of new Set(lastFours)) {
     if (!/^\d{4}$/.test(four)) continue
-    out = out.replace(new RegExp(`[*•]*(?<![\\p{L}\\p{N}])${four}(?![\\p{L}\\p{N}])`, 'gu'), '')
+    out = out.replace(new RegExp(`[*•]*(?<![\\p{L}\\p{N}/.\\-])${four}(?![\\p{L}\\p{N}/.\\-])`, 'gu'), '')
   }
   return out === text ? text : out.replace(/\s+/g, ' ').trim()
 }
