@@ -53,12 +53,17 @@ INSERT INTO "Account" ("id","kind","provider","displayName","cardLastFour","crea
   bankRows.push(bt(7, 25, { originalDescription: 'FOODCO 12345678', description: 'FOODCO 12345678', debit: 3000 }))
   bankRows.push(bt(7, 26, { originalDescription: 'DISMISSCO', description: 'DISMISSCO', debit: 400 }))
   bankRows.push(bt(7, 27, { originalDescription: 'DISMISSCO', description: 'DISMISSCO', debit: 400 }))
+  for (let m = 1; m <= 7; m++) bankRows.push(bt(m, 9, { originalDescription: 'RECURCO', description: 'RECURCO', debit: m <= 4 ? 250 : 1000 }))
+  bankRows.push(bt(7, 10, { originalDescription: 'DUPCO', description: 'DUPCO', debit: 500 }))
+  bankRows.push(bt(7, 11, { originalDescription: 'DUPCO', description: 'DUPCO', debit: 500 }))
+  bankRows.push(bt(7, 29, { originalDescription: 'MOVEDCO', description: 'MOVEDCO', debit: 77 }))
   bankRows.push(bt(7, 28, { originalDescription: 'PAYCO', description: 'PAYCO', credit: 5000 }))
   await bank.upsertBankTransactions(bankRows, 'acct_leumi')
   const cardRows: ParsedCCTransaction[] = []
   for (let i = 1; i <= 120; i++) cardRows.push(cc(3, (i % 27) + 1, { merchantName: 'BULKCO', originalMerchantName: 'BULKCO', chargedAmount: 10 + i, category: 'Bulk' }))
   await cards.upsertCCTransactions(cardRows, 'card.xlsx', 'acct_c4321')
 
+  db.exec(`UPDATE "BankTransaction" SET "transfer"=1 WHERE "description"='MOVEDCO'`)
   const rec = await import('@/lib/db/recurring')
   const overview = await rec.getRecurringSeries()
   const dead = overview.series.find(s => s.name.includes('GYMCO'))
@@ -80,7 +85,7 @@ describe('search_transactions', () => {
     const res = await tools.searchTransactionsTool({ text: 'FOODCO', limit: 3 })
     expect(res.rows).toHaveLength(3)
     for (const r of res.rows) {
-      expect(Object.keys(r).sort()).toEqual(['account', 'amount', 'category', 'date', 'description', 'source'])
+      expect(Object.keys(r).sort()).toEqual(['account', 'amount', 'category', 'date', 'description', 'source', 'transfer'])
       expect(r.description).not.toMatch(/12345678/)
     }
     expect(res.rows[0].description).toContain('••••')
@@ -88,6 +93,12 @@ describe('search_transactions', () => {
     expect(res.total).toBe(8)
     expect(res.truncated).toBe(true)
     expect(res.notes).toContain('amount: positive = money out, negative = money in')
+    expect(res.notes).toContain('rows with transfer: true are moves between your own accounts and count in no total')
+    expect(res.notes).toContain('card rows are dated by purchase date; totals count card charges in their billing month')
+    const moved = await tools.searchTransactionsTool({ text: 'MOVEDCO' })
+    expect(moved.rows[0].transfer).toBe(true)
+    expect(res.rows[0].transfer).toBe(false)
+    expect(JSON.stringify(moved)).not.toMatch(/העברה/)
     expect(res.rows[0].amount).toBe(3000)
   })
 
@@ -156,6 +167,12 @@ describe('list_unusual', () => {
     expect(res.rows.some(r => r.description === 'DISMISSCO' && r.date === '2030-07-27')).toBe(false)
     expect(res.truncated).toBe(false)
     expect(res.notes.some(n => n.includes('2030-05'))).toBe(true)
+  })
+
+  it('exempts a recurring series whose price jumped, but still flags a duplicate', async () => {
+    const res = await tools.listUnusualTool({})
+    expect(res.rows.some(r => r.description === 'RECURCO')).toBe(false)
+    expect(res.rows.some(r => r.description === 'DUPCO' && r.reasons.some(x => x.includes('duplicate')))).toBe(true)
   })
 
   it('respects an explicit range and rejects a bad one', async () => {

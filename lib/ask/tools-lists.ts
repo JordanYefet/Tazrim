@@ -12,6 +12,8 @@ export const SEARCH_DEFAULT_LIMIT = 50
 export const RECURRING_CAP = 100
 export const UNUSUAL_CAP = 50
 const SIGN_NOTE = 'amount: positive = money out, negative = money in'
+const TRANSFER_NOTE = 'rows with transfer: true are moves between your own accounts and count in no total'
+const CARD_DATE_NOTE = 'card rows are dated by purchase date; totals count card charges in their billing month'
 
 const pad = (n: number) => String(n).padStart(2, '0')
 const ymd = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
@@ -109,9 +111,10 @@ export async function searchTransactionsTool(input: SearchTransactionsInput) {
     amount: money(r.amount),
     category: r.category ?? null,
     source: r.source,
+    transfer: Boolean(r.transfer),
   }))
   const truncated = page.total > rows.length
-  const notes = [SIGN_NOTE]
+  const notes = [SIGN_NOTE, TRANSFER_NOTE, CARD_DATE_NOTE]
   if (truncated) notes.push(`Showing the newest ${rows.length} of ${page.total} matching rows; narrow the search to see the rest`)
   return { rows, total: page.total, truncated, notes }
 }
@@ -183,8 +186,11 @@ export async function listUnusualTool(input: { from?: string; to?: string }) {
     until = ymd(new Date(latest.getFullYear(), latest.getMonth() + 1, 0))
     notes.push(`No range given: the last 3 months of data (${since.slice(0, 7)} to ${until.slice(0, 7)})`)
   }
+  // Like the app: a recurring charge's normal amount is never unusual (duplicates still are)
   const [flagged, accounts] = await Promise.all([
-    getUnusualTransactions({ ...(since ? { since } : {}), ...(until ? { until } : {}) }),
+    getRecurringSeries().then(r =>
+      getUnusualTransactions({ ...(since ? { since } : {}), ...(until ? { until } : {}), recurring: { ids: r.transactionIds } })
+    ),
     loadAccounts(),
   ])
   const labels = new Map(accounts.map(a => [a.id, a.label]))
