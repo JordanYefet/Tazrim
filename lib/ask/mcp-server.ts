@@ -1,0 +1,190 @@
+/**
+ * The Ask Tazrim MCP server (ENG-82): the ten read-only tools of lib/ask, described to the model.
+ * Built fresh per request (the endpoint is stateless). The tools are called without their `today`
+ * option, which is for tests. Errors: bad input (AskInputError) comes back as the tool's own message;
+ * anything else as "Internal error", logged by class and message only, never with arguments.
+ */
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import { z } from 'zod'
+import pkg from '@/package.json'
+import { log } from '@/lib/log/logger'
+import { AskInputError } from './types'
+import { listAccountsTool, listCategoriesTool } from './catalog'
+import { comparePeriodsTool, monthlyTotalsTool, spendingByCategoryTool } from './tools-totals'
+import { listRecurringTool, listUnusualTool, searchTransactionsTool } from './tools-lists'
+import { getProjectionTool, projectWhatIfTool } from './tools-projection'
+
+export const INSTRUCTIONS = [
+  "Tazrim is a household's personal finance app. Every tool is read-only and every amount is in ILS.",
+  "Before any what-if, call get_projection and read its assumptions.",
+  'Never add up transactions yourself: use the totals tools (monthly_totals, spending_by_category, compare_periods).',
+  "Repeat each result's notes to the user; they hold caveats such as missing months.",
+  'When an income source looks interrupted (it appears in only some of the window months), ask the user instead of guessing.',
+].join('\n')
+
+const month = z.string().describe('Month as YYYY-MM')
+const date = z.string().describe('Date as YYYY-MM-DD')
+const scope = z.enum(['all', 'bank', 'cards']).describe("'bank', 'cards' (card charges by billing month) or 'all' (household cash flow)")
+const kind = z.enum(['expense', 'income']).optional()
+
+const SCOPES_TEXT =
+  "Scope 'bank' is the bank accounts, 'cards' is card charges counted in their billing month, and 'all' is household cash flow: the bank's card payments are replaced by the card charges, so nothing is counted twice."
+const NOTES_TEXT = 'Repeat the notes in the result to the user.'
+
+const add = z.object({
+  name: z.string().describe('Short name of the item'),
+  monthly: z.number().describe('Monthly amount in ILS, positive'),
+  from: date,
+  to: date.optional().describe('Last day it applies; omit for open-ended'),
+  replaces: z.string().optional().describe('A source key from get_projection whose history-based amount this item replaces from its start date'),
+})
+
+type Result = { content: { type: 'text'; text: string }[]; structuredContent?: Record<string, unknown>; isError?: boolean }
+
+async function run(tool: string, fn: () => Promise<object>): Promise<Result> {
+  try {
+    const result = await fn()
+    return { content: [{ type: 'text', text: JSON.stringify(result) }], structuredContent: result as Record<string, unknown> }
+  } catch (e) {
+    if (e instanceof AskInputError) return { isError: true, content: [{ type: 'text', text: e.message }] }
+    log.warn('mcp', `${tool} failed: ${e instanceof Error ? e.name : typeof e}: ${e instanceof Error ? e.message : ''}`.slice(0, 300), { tool })
+    return { isError: true, content: [{ type: 'text', text: 'Internal error' }] }
+  }
+}
+
+const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
+
+export function createAskServer(): McpServer {
+  const server = new McpServer({ name: 'tazrim', version: pkg.version }, { instructions: INSTRUCTIONS })
+
+  server.registerTool(
+    'list_accounts',
+    {
+      title: 'List accounts',
+      description: `Lists the bank and card accounts with their display names and the date range of their data. Use it to see what data exists. Amounts elsewhere are ILS. ${NOTES_TEXT}`,
+      annotations: READ_ONLY,
+    },
+    () => run('list_accounts', () => listAccountsTool())
+  )
+
+  server.registerTool(
+    'list_categories',
+    {
+      title: 'List categories',
+      description: `Lists the category names with their kind (expense or income), as stored, mostly in Hebrew. Use the names exactly when filtering by category. ${NOTES_TEXT}`,
+      annotations: READ_ONLY,
+    },
+    () => run('list_categories', () => listCategoriesTool())
+  )
+
+  server.registerTool(
+    'monthly_totals',
+    {
+      title: 'Monthly totals',
+      description: `Income, expenses and net per month for a range of at most 36 months. Amounts are in ILS. ${SCOPES_TEXT} ${NOTES_TEXT}`,
+      inputSchema: { from: month, to: month, scope },
+      annotations: READ_ONLY,
+    },
+    a => run('monthly_totals', () => monthlyTotalsTool(a))
+  )
+
+  server.registerTool(
+    'spending_by_category',
+    {
+      title: 'Spending by category',
+      description: `Totals per category for a period in ILS, optionally compared with a second period (compare_from and compare_to) with deltas. kind is 'expense' (default) or 'income'. ${SCOPES_TEXT} ${NOTES_TEXT}`,
+      inputSchema: { from: month, to: month, scope, compare_from: month.optional(), compare_to: month.optional(), kind },
+      annotations: READ_ONLY,
+    },
+    a => run('spending_by_category', () => spendingByCategoryTool(a))
+  )
+
+  server.registerTool(
+    'compare_periods',
+    {
+      title: 'Compare two periods',
+      description: `Compares period A with period B in ILS: both totals, the delta, and the delta explained by category. The category deltas add up exactly to the delta. kind is 'expense' (default) or 'income'. ${SCOPES_TEXT} ${NOTES_TEXT}`,
+      inputSchema: { a_from: month, a_to: month, b_from: month, b_to: month, scope, kind },
+      annotations: READ_ONLY,
+    },
+    a => run('compare_periods', () => comparePeriodsTool(a))
+  )
+
+  server.registerTool(
+    'search_transactions',
+    {
+      title: 'Search transactions',
+      description: `Finds transactions by description text, dates, accounts, categories and amount range, newest first, at most 100 rows. Amounts are in ILS. Account and category names are as list_accounts and list_categories return them. ${NOTES_TEXT}`,
+      inputSchema: {
+        text: z.string().optional().describe('Part of the description or merchant name'),
+        from: date.optional(),
+        to: date.optional(),
+        accounts: z.array(z.string()).optional().describe('Account display names'),
+        categories: z.array(z.string()).optional().describe('Category names'),
+        min_amount: z.number().optional().describe('ILS, absolute value'),
+        max_amount: z.number().optional().describe('ILS, absolute value'),
+        limit: z.number().int().optional().describe('Rows to return, default 50, at most 100'),
+      },
+      annotations: READ_ONLY,
+    },
+    a => run('search_transactions', () => searchTransactionsTool(a))
+  )
+
+  server.registerTool(
+    'list_recurring',
+    {
+      title: 'Recurring charges',
+      description: `Lists recurring series, detected and manual, with cadence, latest amount in ILS, previous amount, the change and when it happened, and the next expected date. Use it to see whether a recurring charge went up. Dismissed series are left out. ${NOTES_TEXT}`,
+      inputSchema: { include_inactive: z.boolean().optional().describe('Also list series that seem to have stopped') },
+      annotations: READ_ONLY,
+    },
+    a => run('list_recurring', () => listRecurringTool(a))
+  )
+
+  server.registerTool(
+    'list_unusual',
+    {
+      title: 'Unusual transactions',
+      description: `Lists unusual transactions that the user has not dismissed, each with the reason it stands out. Recurring charges are exempt, as in the app. Amounts are in ILS. ${NOTES_TEXT}`,
+      inputSchema: { from: date.optional(), to: date.optional() },
+      annotations: READ_ONLY,
+    },
+    a => run('list_unusual', () => listUnusualTool(a))
+  )
+
+  server.registerTool(
+    'get_projection',
+    {
+      title: 'Balance projection',
+      description: `Projects the bank balance month by month in ILS, with the low point and its date, tight months, and the assumptions: the history window, recurring items, everyday medians per category, and income and expense sources with stable keys and how many window months each appeared in. Call it before project_what_if and read the assumptions. ${NOTES_TEXT}`,
+      annotations: READ_ONLY,
+    },
+    () => run('get_projection', () => getProjectionTool())
+  )
+
+  server.registerTool(
+    'project_what_if',
+    {
+      title: 'What-if projection',
+      description:
+        `Recomputes the projection with adjustments and returns it next to the baseline; nothing is saved. Amounts are in ILS. Call get_projection first and read its assumptions. ` +
+        `If an income stopped and restarted, use 'replaces' with that source's key from get_projection on an add_income item; a replaced source's history amount returns after the item's 'to'. ` +
+        `If it is unclear what the user means, ask the user instead of guessing. ${NOTES_TEXT}`,
+      inputSchema: {
+        history_from: date.optional().describe('Average everyday flows from this date on (not with history_months)'),
+        history_months: z.number().int().optional().describe('Average everyday flows over this many months (not with history_from)'),
+        add_income: z.array(add).optional(),
+        add_expense: z.array(add).optional(),
+        one_off: z
+          .array(z.object({ name: z.string(), amount: z.number().describe('ILS, positive'), date, direction: z.enum(['in', 'out']) }))
+          .optional(),
+        drop_series: z.array(z.string()).optional().describe('Source keys from get_projection to leave out, for example an instalment that has finished'),
+        target_month: month.optional().describe('Month to report the balance for'),
+      },
+      annotations: READ_ONLY,
+    },
+    a => run('project_what_if', () => projectWhatIfTool(a))
+  )
+
+  return server
+}

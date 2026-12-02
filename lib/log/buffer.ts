@@ -8,7 +8,7 @@
 import { redact, redactData } from './redact'
 
 export type LogLevel = 'debug' | 'info' | 'warn' | 'error'
-export type LogSource = 'app' | 'sync'
+export type LogSource = 'app' | 'sync' | 'mcp'
 
 export interface LogEntry {
   /** Increasing: a reader asks for the entries after the last id it has */
