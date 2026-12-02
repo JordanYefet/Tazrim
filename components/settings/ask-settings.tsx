@@ -25,6 +25,15 @@ export interface AskView {
 const DOCS = 'https://github.com/JordanYefet/Tazrim/blob/main/docs/ai-agents.md'
 const GENERIC_ERROR = 'משהו השתבש. נסו שוב'
 
+/** The window that asks before an app is removed: the title asks, the description says what happens (never the same words twice) */
+export function removeConfirmOptions(clientName: string) {
+  return {
+    title: (<>להסיר את <bdi>{clientName}</bdi>?</>),
+    description: <p>הגישה שלה נעצרת מיד.</p>,
+    confirmLabel: 'הסרה',
+  }
+}
+
 /**
  * Settings → Advanced → AI assistant (ENG-82): the switch for the read-only MCP connection, what
  * leaves the machine, the address for this computer, and the connected apps. Off, the address and
@@ -68,14 +77,14 @@ export function AskSettings({ initial }: { initial: AskView }) {
   }
 
   async function remove(c: AskConnection) {
-    const ok = await confirm({ title: (<>להסיר את <bdi>{c.clientName}</bdi>? הגישה שלה נעצרת מיד.</>), confirmLabel: 'הסרה' })
+    const ok = await confirm(removeConfirmOptions(c.clientName))
     if (ok) await call(`/api/settings/mcp/connections/${encodeURIComponent(c.id)}`, 'DELETE')
   }
 
   return (
     <div className="space-y-4">
       <SettingCard
-        title="מה יוצא מהמחשב"
+        title="חיבור"
         help="כשאתם שואלים, תוצאות הכלים (סכומים, השוואות, ושורות בודדות כשהשאלה צריכה אותן) נשלחות לספק ה-AI שחיברתם. מסד הנתונים עצמו לא יוצא מהמחשב. לא נשלחים אף פעם: סיסמאות לבנק ולכרטיסים, שום דבר מהכספת, מספרי חשבון וכרטיס, הערות ושמות קבצים. רק מודל שרץ על המחשב עצמו משאיר הכל כאן."
         locked={locked}
         error={error}
