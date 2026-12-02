@@ -27,4 +27,10 @@ describe('maskLongNumbers', () => {
     expect(maskLongNumbers('SHOPCO 24/7')).toBe('SHOPCO 24/7')
     expect(maskLongNumbers('149.90')).toBe('149.90')
   })
+  it('keeps dates and spaced digit groups', () => {
+    for (const t of ['תשלום 2030-01-15 לחנות', '15-01-2030', '5-1-2030', '15-01-30', 'ביום 15 01 2030 שולם', '12 34 56 חיוב']) {
+      expect(maskLongNumbers(t)).toBe(t)
+    }
+    expect(maskLongNumbers('חשבון 123456789')).toBe('חשבון ••••')
+  })
 })
