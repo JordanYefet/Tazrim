@@ -40,8 +40,27 @@ export async function checkAuthorizeRequest(p: AuthorizeParams): Promise<Authori
   if (state !== undefined && state.length > STATE_MAX) return { ok: false }
   if (!isLoopbackRedirect(redirectUri)) return { ok: false }
   const client = await getClient(clientId)
-  if (!client || !client.redirectUris.includes(redirectUri)) return { ok: false }
-  return { ok: true, clientId, clientName: client.name, redirectUri, state: state ?? null, codeChallenge }
+  const registered = client ? registeredRedirect(client.redirectUris, redirectUri) : null
+  if (!client || !registered) return { ok: false }
+  return { ok: true, clientId, clientName: client.name, redirectUri: registered, state: state ?? null, codeChallenge }
+}
+
+/** The same address with its loopback name written one way, so 127.0.0.1, localhost and [::1] compare equal */
+function loopbackKey(uri: string): string {
+  const u = new URL(uri)
+  u.hostname = 'loopback.invalid'
+  return u.toString()
+}
+
+/**
+ * The registered redirect this request names. Exact first; otherwise the one that differs only in the
+ * loopback name (Next.js rewrites 127.0.0.1 to localhost inside the sign-in redirect's next= address).
+ * The answer always goes to the registered address, never the one in the request.
+ */
+function registeredRedirect(registered: string[], requested: string): string | null {
+  if (registered.includes(requested)) return requested
+  const key = loopbackKey(requested)
+  return registered.find(r => isLoopbackRedirect(r) && loopbackKey(r) === key) ?? null
 }
 
 /** The redirect URI with the answer's parameters added */

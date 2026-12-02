@@ -375,6 +375,29 @@ describe('checkAuthorizeRequest', () => {
     // state is optional
     expect((await checkAuthorizeRequest({ ...good, state: undefined })).ok).toBe(true)
   })
+
+  it('accepts the registered loopback callback under another loopback name, and answers with the registered one', async () => {
+    // Next.js rewrites 127.0.0.1 to localhost inside the sign-in redirect's next= address
+    const { checkAuthorizeRequest } = await import('../oauth/authorize')
+    const clientId = await newClient()
+    const base = { client_id: clientId, state: 's', code_challenge: challengeOf(VERIFIER), code_challenge_method: 'S256', response_type: 'code' }
+    const registered = new URL(REDIRECT)
+    for (const alias of ['localhost', '[::1]', '127.0.0.1']) {
+      const u = new URL(REDIRECT)
+      u.hostname = alias
+      const check = await checkAuthorizeRequest({ ...base, redirect_uri: u.toString() })
+      expect(check).toMatchObject({ ok: true, redirectUri: REDIRECT })
+    }
+    // only the name may differ: another port or path is still refused
+    const otherPort = new URL(REDIRECT)
+    otherPort.hostname = 'localhost'
+    otherPort.port = String(Number(registered.port || 80) + 1)
+    expect((await checkAuthorizeRequest({ ...base, redirect_uri: otherPort.toString() })).ok).toBe(false)
+    const otherPath = new URL(REDIRECT)
+    otherPath.hostname = 'localhost'
+    otherPath.pathname = '/elsewhere'
+    expect((await checkAuthorizeRequest({ ...base, redirect_uri: otherPath.toString() })).ok).toBe(false)
+  })
 })
 
 describe('the MCP SDK client can talk to it', () => {
