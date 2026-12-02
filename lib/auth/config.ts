@@ -68,7 +68,7 @@ function isAuthPage(path: string): boolean {
   return path === '/login' || path === '/setup' || path === '/invite' || path.startsWith('/invite/')
 }
 
-/** Pages without the app's sidebar and header: the sign-in pages, an update's progress (ENG-98) and the full-screen debug log (ENG-104), which still need a session */
+/** Pages without the app's sidebar and header: the sign-in pages, an update's progress (ENG-98) and the full-screen debug log (ENG-104) and the approve page for an AI app's connection (ENG-82), which still need a session */
 export function isBarePath(path: string): boolean {
-  return isAuthPage(path) || path === '/updating' || path === '/logs/full'
+  return isAuthPage(path) || path === '/updating' || path === '/logs/full' || path === '/mcp/authorize'
 }
