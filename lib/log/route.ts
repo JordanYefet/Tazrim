@@ -23,7 +23,7 @@ export function routeName(pathname: string): string {
 }
 
 /** Routes that carry logins, passwords or passkey answers: the body is logged as keys only */
-const SENSITIVE = /^\/api\/(?:auth|vault)(?:\/|$)|^\/api\/people\/(?:password|recovery|passkeys)(?:\/|$)|^\/api\/data\/delete-all(?:\/|$)|^\/api\/backup(?:\/|$)|^\/api\/egress\/approv(?:e|ers)(?:\/|$)|^\/api\/updates\/start(?:\/|$)/
+const SENSITIVE = /^\/api\/(?:auth|vault)(?:\/|$)|^\/api\/people\/(?:password|recovery|passkeys)(?:\/|$)|^\/api\/data\/delete-all(?:\/|$)|^\/api\/backup(?:\/|$)|^\/api\/egress\/approv(?:e|ers)(?:\/|$)|^\/api\/updates\/start(?:\/|$)|^\/api\/mcp\/oauth\//
 export const isSensitiveRoute = (pathname: string) => SENSITIVE.test(pathname)
 
 /** The longest a body or an error response is kept, serialised */

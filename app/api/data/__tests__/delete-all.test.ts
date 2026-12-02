@@ -35,6 +35,9 @@ const SEED = `
   INSERT INTO "VaultKeyWrap" ("id","passkeyId","prfSalt","wrappedKey") VALUES ('vw1','k1','salt','v1.a.b.c');
   INSERT INTO "VaultMailbox" ("id","passkeyId","prfSalt","publicKey","sealedPrivate") VALUES ('vm1','k1','salt','pub','v1.a.b.c');
   INSERT INTO "PersonPreference" ("personId","key","value","updatedAt") VALUES ('p1','background','grid.10.indigo-pink',1900000000000);
+  INSERT INTO "McpClient" ("id","name","redirectUris") VALUES ('mc1','Test App','["http://localhost:9999/cb"]');
+  INSERT INTO "McpAuthCode" ("id","codeHash","clientId","personId","redirectUri","codeChallenge","expiresAt") VALUES ('ma1','h1','mc1','p1','http://localhost:9999/cb','c1',1900000000000);
+  INSERT INTO "McpConnection" ("id","clientId","personId","clientName","accessHash","accessExpiresAt","refreshHash","refreshExpiresAt") VALUES ('mn1','mc1','p1','Test App','a1',1900000000000,'r1',1900000000000);
   INSERT INTO "BankCredential" ("id","company","label","accountId","sealed","updatedAt") VALUES ('bc1','max','Fake login','acct_test_card','v1.a.b.c',1893456000000);
   INSERT INTO "SyncLink" ("id","company","externalAccount","accountId","createdAt") VALUES ('sl1','leumi','000-000000/00','acct_leumi',1893456000000);
   INSERT INTO "RecurringSeriesOverride" ("id","key","baseKey","accountId","status","createdAt","updatedAt") VALUES

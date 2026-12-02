@@ -35,5 +35,7 @@ export const UPDATING_MESSAGE = 'תזרים מתעדכן עכשיו. שינוי�
 export function isWriteBlockedWhileUpdating(method: string, pathname: string): boolean {
   const path = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname
   if (path === '/api/updates' || path.startsWith('/api/updates/')) return false
+  // Ask Tazrim (ENG-82): tool calls are reads (only the Mcp tables' bookkeeping is written), and the token exchange keeps apps connected
+  if (path === '/api/mcp' || path === '/api/mcp/oauth/token') return false
   return isWriteBlocked(method, pathname)
 }

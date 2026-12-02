@@ -1,0 +1,33 @@
+{
+  "enabledMcpjsonServers": ["tazrim"],
+  "permissions": {
+    "defaultMode": "dontAsk",
+    "disableBypassPermissionsMode": "disable",
+    "allow": ["mcp__tazrim__*"],
+    "deny": [
+      "Bash",
+      "PowerShell",
+      "Read",
+      "Write",
+      "Edit",
+      "MultiEdit",
+      "NotebookEdit",
+      "Glob",
+      "Grep",
+      "WebFetch",
+      "WebSearch",
+      "Agent",
+      "Task",
+      "Skill",
+      "Monitor",
+      "LSP",
+      "REPL",
+      "Workflow",
+      "EnterWorktree",
+      "CronCreate",
+      "RemoteTrigger",
+      "ListMcpResourcesTool",
+      "ReadMcpResourceTool"
+    ]
+  }
+}

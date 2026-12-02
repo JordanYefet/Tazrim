@@ -1,5 +1,6 @@
 import { headers } from 'next/headers'
 import { EgressSettings } from '@/components/egress/egress-settings'
+import { AskSettings } from '@/components/settings/ask-settings'
 import { AdminOnly } from '@/components/settings/admin-only'
 import { DangerZone } from '@/components/settings/danger-zone'
 import { DebugSettings } from '@/components/settings/debug-settings'
@@ -16,6 +17,8 @@ import { getInstallView } from '@/lib/install/config'
 import { getNetworkInfo } from '@/lib/install/network'
 import { mayUseLogs } from '@/lib/log/access'
 import { getShowBrowser, inDocker } from '@/lib/log/browser-flag'
+import { issuer } from '@/lib/ask/gate'
+import { listConnections } from '@/lib/ask/oauth/store'
 import { getAppSettingsView } from '@/lib/settings/app-settings'
 import { settingsMode } from '@/lib/settings/mode'
 import { visibleSections } from '@/lib/settings/sections'
@@ -31,11 +34,14 @@ export async function AdvancedGroup() {
   const admin = await viewerIsAdmin()
   const session = auth ? await currentSession() : null
   const egressAllowed = show.has('egress') && mayUseEgress(requestHeaders)
-  const [topology, network, egress, signinView, hasPassword] = await Promise.all([
+  const [topology, network, egress, signinView, askView, hasPassword] = await Promise.all([
     show.has('topology') ? loadTopology(mayUseEgress(requestHeaders)).catch(() => null) : null,
     show.has('network') ? Promise.all([getInstallView(), getNetworkInfo()]) : null,
     egressAllowed ? getEgressView().catch(() => null) : null,
     show.has('signin') ? getAppSettingsView() : null,
+    show.has('ask')
+      ? Promise.all([getAppSettingsView(), listConnections()]).then(([v, connections]) => ({ enabled: v.mcp.value, locked: v.mcp.locked, address: `${issuer()}/api/mcp`, connections: admin ? connections : [] }))
+      : null,
     session ? hasOwnPassword(session.personId) : false,
   ])
   const logsAllowed = show.has('debug') && mayUseLogs(requestHeaders)
@@ -75,6 +81,13 @@ export async function AdvancedGroup() {
         <SettingsBlock id="signin" title="כניסה" description="מאילו כתובות אפשר להיכנס, ואיך סיסמאות עוברות ברשת.">
           <AdminOnly admin={admin}>
             <SigninSettings view={signinView} />
+          </AdminOnly>
+        </SettingsBlock>
+      )}
+      {askView && (
+        <SettingsBlock id="ask" title="עוזר AI" description="העוזר שלכם (Claude, או מודל שרץ על המחשב) קורא את הנתונים של תזרים ועונה על שאלות. קריאה בלבד, ורק מהמחשב הזה.">
+          <AdminOnly admin={admin}>
+            <AskSettings initial={askView} />
           </AdminOnly>
         </SettingsBlock>
       )}

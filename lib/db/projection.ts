@@ -14,6 +14,7 @@ import {
   monthKey,
   projectBalance,
   type Projection,
+  type ProjectionInput,
   type ProjectionSeries,
 } from '../insights/projection'
 
@@ -30,11 +31,20 @@ const firstOf = (month: string) => {
   return new Date(y, m - 1, 1)
 }
 
+export type ProjectionPageInfo = Pick<ProjectionPage, 'banks' | 'accountId'>
+
 /**
  * The projection (ENG-87) of every bank combined, or of one bank and the cards
  * it pays (Account.payerAccountId). An unknown account id shows every bank.
  */
 export async function getProjection(params: { accountId?: string; today?: Date } = {}): Promise<ProjectionPage> {
+  const { input, page } = await loadProjectionInput(params)
+  if (!input) return { insufficient: true, completeMonths: 0, ...page }
+  return { ...projectBalance(input), ...page }
+}
+
+/** What the forecast is computed from; null input = no bank data at all. Read only. */
+export async function loadProjectionInput(params: { accountId?: string; today?: Date } = {}): Promise<{ input: ProjectionInput | null; page: ProjectionPageInfo }> {
   const today = params.today ?? new Date()
   const [bankAccounts, cardAccounts, cushion] = await Promise.all([
     listAccounts({ kind: 'BANK' }),
@@ -55,7 +65,7 @@ export async function getProjection(params: { accountId?: string; today?: Date }
       )
     )
   ).filter((r): r is { date: Date; balance: number } => r !== null)
-  if (latest.length === 0) return { insufficient: true, completeMonths: 0, ...page }
+  if (latest.length === 0) return { input: null, page }
   const lastDate = latest.reduce((a, r) => (r.date > a ? r.date : a), latest[0].date)
   const start = { balance: Math.round(latest.reduce((a, r) => a + r.balance, 0) * 100) / 100, date: day(lastDate) }
   const windowStart = firstOf(addMonths(monthKey(start.date), -WINDOW_MONTHS))
@@ -111,7 +121,7 @@ export async function getProjection(params: { accountId?: string; today?: Date }
     category: s.category ?? categoryOf(s.transactionIds),
   }))
 
-  const projection = projectBalance({
+  const input: ProjectionInput = {
     today: day(today),
     cushion,
     start,
@@ -127,8 +137,8 @@ export async function getProjection(params: { accountId?: string; today?: Date }
     series,
     // The chart draws the last months only, though the rows reach back the whole window
     past: monthEnds(balanceRows, scope, beforeWindow).slice(-(PAST_MONTHS + 1)),
-  })
-  return { ...projection, ...page }
+  }
+  return { input, page }
 }
 
 /** Combined month-end balances, oldest first, from rows newest first */
