@@ -111,6 +111,16 @@ describe('periodNotes', () => {
     expect(periodNotes({ from: '2031-01', to: '2031-01' }, data, [], 'bank')).toContain('No data after 2030-03-28')
     expect(periodNotes(r, { bank: [], cards: [], latestDataDate: null, earliestDataDate: null }, [], 'all').length).toBeGreaterThan(0)
   })
+  it('cards scope bounds the data by billing date, not purchase date', () => {
+    // bought on 2030-03-20, billed on 2030-04-02: April is data in the cards scope, and still in progress, not "after the data"
+    const withCards = { ...rows([bank({ debit: 1 })], [card(100, 'Food', '2030-04-02')]), latestDataDate: '2030-03-28', latestCardBillingDate: '2030-04-02' }
+    const n = periodNotes({ from: '2030-04', to: '2030-04' }, withCards, [], 'cards')
+    expect(n).toContain('2030-04 is still in progress (data up to 2030-04-02)')
+    expect(n.some(x => x.startsWith('No data after'))).toBe(false)
+    expect(periodNotes({ from: '2030-05', to: '2030-05' }, withCards, [], 'cards')).toContain('No data after 2030-04-02')
+    // other scopes keep the latest transaction date
+    expect(periodNotes({ from: '2030-04', to: '2030-04' }, withCards, [], 'bank')).toContain('No data after 2030-03-28')
+  })
   it('lists missing statements overlapping the range', () => {
     const missing = [
       { accountId: 'b1', kind: 'BANK' as const, provider: 'leumi', displayName: 'Main bank', months: ['2030-02', '2030-09'] },

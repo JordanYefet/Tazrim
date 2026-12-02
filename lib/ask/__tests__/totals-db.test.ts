@@ -119,6 +119,12 @@ describe('monthTotals match the app', () => {
     expect(rows.earliestDataDate).toBe('2030-01-01')
   })
 
+  it('loadRows reports the latest card billing date', async () => {
+    const wide = await rowsMod.loadRows({ from: '2030-01', to: '2031-12' })
+    expect(wide.latestCardBillingDate).toBe(wide.cards.map(c => c.billingDate).sort().at(-1))
+    expect(wide.latestCardBillingDate).not.toBeNull()
+  })
+
   it('loadRows limits the rows to the range', async () => {
     const feb = await rowsMod.loadRows({ from: '2030-02', to: '2030-02' })
     expect(new Set(feb.bank.map(r => r.date.slice(0, 7)))).toEqual(new Set(['2030-02']))

@@ -48,7 +48,7 @@ export async function loadRows(range: MonthRange): Promise<AskRows> {
       orderBy: [{ billingDate: 'asc' }, { id: 'asc' }],
     }),
     prisma.bankTransaction.aggregate({ where: bankScope, _min: { date: true }, _max: { date: true } }),
-    prisma.creditCardTransaction.aggregate({ where: cardScope, _min: { transactionDate: true }, _max: { transactionDate: true } }),
+    prisma.creditCardTransaction.aggregate({ where: cardScope, _min: { transactionDate: true }, _max: { transactionDate: true, billingDate: true } }),
     cardLastFours(),
   ])
 
@@ -80,6 +80,7 @@ export async function loadRows(range: MonthRange): Promise<AskRows> {
     })),
     latestDataDate: latest ? ymd(latest) : null,
     earliestDataDate: earliest ? ymd(earliest) : null,
+    latestCardBillingDate: cardSpan._max.billingDate ? ymd(cardSpan._max.billingDate) : null,
     lastFours,
   }
 }

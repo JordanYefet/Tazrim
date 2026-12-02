@@ -15,7 +15,8 @@ const shekels = (agorot: number) => {
 export function periodNotes(range: MonthRange, rows: AskRows, missing: MissingStatement[], scope: Scope = 'all'): string[] {
   const notes: string[] = []
   const first = rows.earliestDataDate
-  const last = rows.latestDataDate
+  // Cards count by billing month, so their data reaches as far as the latest billing date
+  const last = scope === 'cards' ? (rows.latestCardBillingDate ?? rows.latestDataDate) : rows.latestDataDate
   if (!first || !last) {
     notes.push('There is no data in Tazrim yet')
   } else {

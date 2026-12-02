@@ -55,6 +55,8 @@ export interface AskRows {
   /** Latest / earliest date of any counted row of an active account (whole database, not just the range) */
   latestDataDate: string | null
   earliestDataDate: string | null
+  /** Latest billing date of any counted card row (whole database): the data bound of the `cards` scope, where rows count by billing month */
+  latestCardBillingDate?: string | null
   /** The cardLastFour of every account: stripped from descriptions and merchant names that leave */
   lastFours?: string[]
 }
