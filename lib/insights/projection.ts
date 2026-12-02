@@ -361,9 +361,9 @@ export type Projection =
       /** each month follows its own season (a year or more of history) */
       seasonal: boolean
       /** the history the everyday flows came from: months with bank data, and the first and last of them */
-      window?: { months: number; from: string; to: string }
+      window: { months: number; from: string; to: string }
       /** window months in which each everyday category appeared */
-      seen?: Everyday['seen']
+      seen: Everyday['seen']
     }
 
 export interface ProjectionCategory {

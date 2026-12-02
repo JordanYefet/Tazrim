@@ -23,6 +23,7 @@ describe('/projection', () => {
       insufficient: false, banks, accountId: null, cushion: 0, sigma: 500,
       start: { balance: 5000, date: '2030-12-03' }, months, end: months[11], tight: [], past: [],
       seasonal: false,
+      window: { months: 12, from: '2030-01', to: '2030-12' }, seen: { income: {}, expense: {} },
       actualCategories: [],
       categories: [{ name: 'מזון', monthlyAmount: 2500 }],
       items: [

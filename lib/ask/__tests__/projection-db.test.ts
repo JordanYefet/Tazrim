@@ -29,8 +29,10 @@ beforeAll(async () => {
   for (let m = 1; m <= 7; m++) rows.push(bt(m, 9, { debit: 4000 }))
   // The salary was missing for three months: the 6-month median is diluted to 4500
   for (let m = 4; m <= 7; m++) rows.push(bt(m, 1, { originalDescription: 'SALARYCO', description: 'SALARYCO', credit: 9000 }))
+  // Seen in 2 of the 6 window months: its median is 0, yet it is a real source
+  for (const m of [5, 6]) rows.push(bt(m, 15, { originalDescription: 'BONUSCO', description: 'BONUSCO', credit: 2000 }))
   await bank.upsertBankTransactions(rows, 'acct_leumi')
-  db.exec(`UPDATE "BankTransaction" SET "category"='משכורת' WHERE "description"='SALARYCO'; UPDATE "BankTransaction" SET "category"='שכירות' WHERE "description"='RENTCO';`)
+  db.exec(`UPDATE "BankTransaction" SET "category"='משכורת' WHERE "description"='SALARYCO'; UPDATE "BankTransaction" SET "category"='בונוס' WHERE "description"='BONUSCO'; UPDATE "BankTransaction" SET "category"='שכירות' WHERE "description"='RENTCO';`)
   tools = await import('../tools-projection')
 })
 afterAll(async () => {
@@ -107,6 +109,33 @@ describe('project_what_if', () => {
     if ('insufficient' in swapped) throw new Error('expected a projection')
     const s = swapped.months.find(x => x.month === '2030-09')!
     expect(s.scenarioExpected - s.baselineExpected).toBe(4000 - 5000) // August still pays the old rent
+  })
+
+  it('lists an income seen in under half the window with amount 0, notes it, and accepts it in replaces', async () => {
+    const proj = await tools.getProjectionTool({ today })
+    if ('insufficient' in proj) throw new Error('expected a projection')
+    expect(proj.assumptions.sources.find(s => s.key === 'income:בונוס')).toMatchObject({ monthlyAmount: 0, monthsSeen: 2, windowMonths: 6 })
+    expect(proj.notes.some(n => n.includes("Income source 'בונוס' appeared in only 2 of 6 months"))).toBe(true)
+    const res = await tools.projectWhatIfTool({ add_income: [{ name: 'Bonus now', monthly: 3000, from: '2030-09-01', replaces: 'income:בונוס' }] }, { today })
+    if ('insufficient' in res) throw new Error('expected a projection')
+    const m = res.months.find(x => x.month === '2030-09')!
+    expect(m.scenarioExpected - m.baselineExpected).toBe(3000)
+  })
+
+  it('notes an add that never counts, and that a replace with an end date lets the history amount return', async () => {
+    const res = await tools.projectWhatIfTool(
+      {
+        add_income: [
+          { name: 'Gone', monthly: 1, from: '2030-07-02', to: '2030-07-30' },
+          { name: 'Temp', monthly: 12000, from: '2030-09-01', to: '2030-10-31', replaces: 'income:משכורת' },
+        ],
+      },
+      { today }
+    )
+    if ('insufficient' in res) throw new Error('expected a projection')
+    expect(res.notes.some(n => n.includes("'Gone'") && n.includes('ignored'))).toBe(true)
+    expect(res.notes.some(n => n.includes("'Gone'") && n.includes('counts from'))).toBe(false)
+    expect(res.notes.some(n => n.includes("'Temp'") && n.includes('history-based amount returns'))).toBe(true)
   })
 
   it('unknown or forbidden keys are tool errors listing the valid keys', async () => {

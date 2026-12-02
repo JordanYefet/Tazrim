@@ -83,12 +83,12 @@ function seriesMonthsSeen(input: ProjectionInput, ids: string[], from: string, t
 }
 
 function sourcesOf(input: ProjectionInput, p: Ready): Source[] {
-  const window = p.window ?? { months: 0, from: '', to: '' }
+  const window = p.window
   const byKey = new Map(input.series.map(s => [`series:${s.key}`, s]))
-  return p.items.map(i => {
+  const out: Source[] = p.items.map(i => {
     let monthsSeen: number | null = null
-    if (i.key.startsWith('income:')) monthsSeen = p.seen?.income[i.key.slice(7)] ?? 0
-    else if (i.key.startsWith('expense:')) monthsSeen = p.seen?.expense[i.key.slice(8)] ?? 0
+    if (i.key.startsWith('income:')) monthsSeen = p.seen.income[i.key.slice(7)] ?? 0
+    else if (i.key.startsWith('expense:')) monthsSeen = p.seen.expense[i.key.slice(8)] ?? 0
     else if (i.key.startsWith('series:')) monthsSeen = seriesMonthsSeen(input, byKey.get(i.key)?.transactionIds ?? [], window.from, window.to)
     return {
       key: i.key,
@@ -100,6 +100,17 @@ function sourcesOf(input: ProjectionInput, p: Ready): Source[] {
       windowMonths: window.months,
     }
   })
+  // A category seen in under half the window has a median of 0 and no item, yet it is a real source
+  // (an interrupted salary): list it with monthlyAmount 0 so it can be noted, replaced or dropped
+  const listed = new Set(out.map(s => s.key))
+  for (const [direction, seen] of [['in', p.seen.income], ['out', p.seen.expense]] as const) {
+    for (const [category, n] of Object.entries(seen)) {
+      const key = `${direction === 'in' ? 'income' : 'expense'}:${category}`
+      if (listed.has(key)) continue
+      out.push({ key, name: maskLongNumbers(category), kind: 'everyday', direction, monthlyAmount: 0, monthsSeen: n, windowMonths: window.months })
+    }
+  }
+  return out
 }
 
 /** The month with the lowest expected balance (ties: the earliest) */
@@ -115,7 +126,7 @@ async function baselineOf(opts: ToolOptions): Promise<{ input: ProjectionInput; 
   if (!input) return insufficient(0)
   const p = projectBalance(input)
   if (p.insufficient) return insufficient(p.completeMonths)
-  if (p.months.length === 0) return insufficient(p.window?.months ?? 0, ['The latest data is more than a year ahead of today, so there is no forecast horizon'])
+  if (p.months.length === 0) return insufficient(p.window.months, ['The latest data is more than a year ahead of today, so there is no forecast horizon'])
   return { input, p }
 }
 
@@ -123,7 +134,7 @@ export async function getProjectionTool(opts: ToolOptions = {}) {
   const base = await baselineOf(opts)
   if ('insufficient' in base) return base
   const { input, p } = base
-  const window = p.window ?? { months: 0, from: '', to: '' }
+  const window = p.window
   const all = sourcesOf(input, p).sort((a, b) => b.monthlyAmount - a.monthlyAmount)
   const sources = all.slice(0, SOURCES_CAP)
   const recurringAll = projectedSeries(input.series)
@@ -242,8 +253,11 @@ export async function projectWhatIfTool(input: WhatIfInput, opts: ToolOptions = 
     else if (monthKey(o.date) > horizonEnd) notes.push(`One-off '${o.name}' (${o.date}) is after the forecast ends (${horizonEnd}): ignored`)
   }
   for (const a of [...addIn, ...addOut]) {
-    if (a.from <= startDate) notes.push(`'${a.name}' starts on ${a.from}, on or before the latest data (${startDate}): it counts from ${addMonths(lastMonth, 1)}`)
-    else if (monthKey(a.from) > horizonEnd) notes.push(`'${a.name}' starts after the forecast ends (${horizonEnd}): ignored`)
+    const first = a.from <= startDate ? addMonths(lastMonth, 1) : monthKey(a.from)
+    if (a.to && monthKey(a.to) < first) notes.push(`'${a.name}' ends ${a.to}, before it can count (the first month it can count in is ${first}): ignored`)
+    else if (first > horizonEnd) notes.push(`'${a.name}' starts after the forecast ends (${horizonEnd}): ignored`)
+    else if (a.from <= startDate) notes.push(`'${a.name}' starts on ${a.from}, on or before the latest data (${startDate}): it counts from ${first}`)
+    if (a.replaces && a.to) notes.push(`'${a.name}' replaces ${a.replaces} only until ${monthKey(a.to)}: after that month the source's history-based amount returns`)
   }
 
   const adjust: ProjectionAdjustments = {

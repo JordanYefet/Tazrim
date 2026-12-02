@@ -55,7 +55,11 @@ function counts(a: ProjectionAdd, month: string, ctx: AdjustContext): boolean {
   return month >= startMonth(a.from, ctx) && (!a.to || month <= a.to.slice(0, 7))
 }
 
-/** Source keys left out of a month: the dropped ones, and those an active add replaces */
+/**
+ * Source keys left out of a month: the dropped ones, and those an active add replaces.
+ * A replace holds only within the add's from..to span: after `to` the source's history-based
+ * amount returns (the tool says so in a note).
+ */
 export function excludedKeys(adjust: ProjectionAdjustments | undefined, month: string, ctx: AdjustContext): Set<string> {
   const out = new Set<string>(adjust?.drop ?? [])
   for (const a of adjust?.add ?? []) if (a.replaces && counts(a, month, ctx)) out.add(a.replaces)

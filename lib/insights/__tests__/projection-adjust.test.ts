@@ -135,3 +135,44 @@ describe('drop and window', () => {
     expect(project({ windowMonths: 6 }).window).toEqual({ months: 6, from: '2029-12', to: '2030-05' })
   })
 })
+
+describe('interrupted income (seen in under half the window)', () => {
+  // Window months 2029-11…2030-05 (7): a 6000 salary only in the last two of them, so its median is 0
+  const interrupted = (months: string[]): ProjectionInput => ({
+    ...base(),
+    bank: [
+      ...base().bank.filter(r => r.category !== 'משכורת'),
+      ...DATA.filter(m => months.includes(m)).map(m => row(`${m}-01`, { credit: 6000, category: 'משכורת' })),
+    ],
+  })
+
+  it('has no median, but is counted as seen; replaces then adds exactly the new amount', () => {
+    const input = interrupted(['2030-04', '2030-05'])
+    const plain = projectBalance(input)
+    const adj = projectBalance({ ...input, adjust: { add: [{ name: 'Back', direction: 'in', monthly: 12000, from: '2030-09-01', replaces: 'income:משכורת' }] } })
+    if (plain.insufficient || adj.insufficient) throw new Error('insufficient')
+    expect(plain.items.some(i => i.key === 'income:משכורת')).toBe(false)
+    expect(plain.seen.income['משכורת']).toBe(2)
+    const at = (p: typeof plain, m: string) => p.months.find(x => x.month === m)!
+    expect(at(adj, '2030-09').income).toBe(r2(at(plain, '2030-09').income + 12000))
+  })
+
+  it('seasonal: a non-zero same-month amount of the replaced category is removed from the add\'s month, no double count', () => {
+    // 14 months of data, a salary in 2030-02 and 2029-02 only; February is seasonal-leaning toward it
+    const months = Array.from({ length: 14 }, (_, i) => `${2029 + Math.floor((4 + i) / 12)}-${String(((4 + i) % 12) + 1).padStart(2, '0')}`)
+    const rows = [
+      ...months.map(m => row(`${m}-12`, { debit: 3000, category: 'שכירות' })),
+      ...months.filter(m => m.endsWith('-02') || m === '2029-05').map(m => row(`${m}-01`, { credit: 6000, category: 'משכורת' })),
+    ]
+    const input: ProjectionInput = { today: '2030-06-05', cushion: 0, start: { balance: 20000, date: '2030-06-30' }, bank: rows, cards: [], series: [], past: [] }
+    const plain = projectBalance(input)
+    if (plain.insufficient) throw new Error('insufficient')
+    expect(plain.seasonal).toBe(true)
+    const feb = plain.months.find(m => m.month === '2031-02')!
+    expect(feb.income).toBeGreaterThan(0)
+    const adj = projectBalance({ ...input, adjust: { add: [{ name: 'Back', direction: 'in', monthly: 12000, from: '2031-02-01', replaces: 'income:משכורת' }] } })
+    if (adj.insufficient) throw new Error('insufficient')
+    expect(adj.months.find(m => m.month === '2031-02')!.income).toBe(12000)
+    expect(adj.months.find(m => m.month === '2031-01')!.income).toBe(plain.months.find(m => m.month === '2031-01')!.income)
+  })
+})
