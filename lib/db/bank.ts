@@ -221,12 +221,20 @@ export async function getBankBalanceBefore(accountId: string, year: number, mont
  * rows by then).
  */
 export async function getBankBalanceAt(accountId: string, year: number, month?: number) {
+  return (await getBankLatestAt(accountId, year, month))?.balance
+}
+
+/**
+ * The same newest row up to the period's end, with its date: the account
+ * page's balance, so a month without rows still shows the balance carried in.
+ */
+export async function getBankLatestAt(accountId: string, year: number, month?: number) {
   const row = await prisma.bankTransaction.findFirst({
     where: { accountId, date: { lte: month ? new Date(year, month, 0, 23, 59, 59) : new Date(year, 12, 0, 23, 59, 59) } },
     orderBy: { date: 'desc' },
-    select: { balance: true },
+    select: { balance: true, date: true },
   })
-  return row?.balance
+  return row ?? undefined
 }
 
 /**
