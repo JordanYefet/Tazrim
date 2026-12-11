@@ -12,7 +12,7 @@ import { DataSwap } from '@/components/ui/data-swap'
 import { EmptyState, PageHeading } from '@/components/accounts/page-parts'
 import { BankHeroBalance } from '@/components/cards/card-wallet'
 import { WalletViews } from '@/components/cards/wallet-views'
-import { getBankBalancePoints, getBankBalanceTrend, getBankMonthlySummary, getBankTransactions } from '@/lib/db/bank'
+import { getBankBalancePoints, getBankBalanceTrend, getBankLatestAt, getBankMonthlySummary, getBankTransactions } from '@/lib/db/bank'
 import { getBankCategoryMonthly, getBankCategoryStats } from '@/lib/db/bank-categories'
 import { withCategorySuggestions } from '@/lib/db/category-suggestions'
 import { getCategories } from '@/lib/db/categories'
@@ -56,7 +56,7 @@ async function getBankData(accountId: string, params: SearchParams & { year: str
   const chartFilter = { merchant: params.merchant, search: params.search }
 
   // Same query as /api/bank/transactions?accountId= (first page of 50 unless a month is selected)
-  const [txs, monthly, insights, [latest], trend, balancePoints, categories, genericDescriptions, cardAccounts, bankAccounts] = await Promise.all([
+  const [txs, monthly, insights, latest, trend, balancePoints, categories, genericDescriptions, cardAccounts, bankAccounts] = await Promise.all([
     getBankTransactions({
       accountId,
       year: Number(year),
@@ -76,8 +76,9 @@ async function getBankData(accountId: string, params: SearchParams & { year: str
       flags: await getUnusualFlagMap({ since: `${year}-01-01`, until: `${year}-12-31`, recurring: { ids: r.transactionIds } }),
       recurring: recurringNameMap(r.series, accountId),
     })),
-    // The hero's balance: the newest row of the period, whatever the table filters
-    getBankTransactions({ accountId, year: Number(year), month, take: 1 }),
+    // The hero's balance: the newest row by the period's end, whatever the table filters,
+    // so a month without rows keeps the balance carried in
+    getBankLatestAt(accountId, Number(year), month),
     getBankBalanceTrend(accountId, Number(year), month),
     // The balance chart: every row of the period, whatever the table filters
     getBankBalancePoints(accountId, Number(year), month),
