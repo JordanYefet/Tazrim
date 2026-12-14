@@ -1,3 +1,51 @@
+diff --git a/node_modules/israeli-bank-scrapers/lib/scrapers/discount.js b/node_modules/israeli-bank-scrapers/lib/scrapers/discount.js
+index 730371d..4bd74dc 100644
+--- a/node_modules/israeli-bank-scrapers/lib/scrapers/discount.js
++++ b/node_modules/israeli-bank-scrapers/lib/scrapers/discount.js
+@@ -37,6 +37,10 @@ function convertTransactions(txns, txnStatus, options) {
+     return result;
+   });
+ }
++// Tazrim patch (idleAccountRange): Discount's reply when a range holds no transactions
++function isNoTransactionsInRange(result) {
++  return !!(result && result.Error && typeof result.Error.MsgText === 'string' && result.Error.MsgText.includes('לא מצאנו תנועות'));
++}
+ async function fetchAccountData(page, options) {
+   const apiSiteUrl = `${BASE_URL}/Titan/gatewayAPI`;
+   const accountDataUrl = `${apiSiteUrl}/userAccountsData`;
+@@ -55,8 +59,30 @@ async function fetchAccountData(page, options) {
+   const accounts = accountInfo.UserAccountsData.UserAccounts.map(acc => acc.NewAccountInfo.AccountID);
+   const accountsData = [];
+   for (const accountNumber of accounts) {
+-    const txnsUrl = `${apiSiteUrl}/lastTransactions/${accountNumber}/Date?IsCategoryDescCode=True&IsTransactionDetails=True&IsEventNames=True&IsFutureTransactionFlag=True&FromDate=${startDateStr}`;
+-    const txnsResult = await (0, _fetch.fetchGetWithinPage)(page, txnsUrl);
++    const txnsUrlFrom = from => `${apiSiteUrl}/lastTransactions/${accountNumber}/Date?IsCategoryDescCode=True&IsTransactionDetails=True&IsEventNames=True&IsFutureTransactionFlag=True&FromDate=${from}`;
++    let txnsResult = await (0, _fetch.fetchGetWithinPage)(page, txnsUrlFrom(startDateStr));
++    // Tazrim patch (idleAccountRange): Discount answers a range without transactions with an
++    // Error instead of an empty list, which failed the whole sync of an idle account. Ask once
++    // more from a year back (which also brings the balance) and keep only the rows from the
++    // asked start; if that is empty too, the account syncs with no rows instead of failing.
++    if (txnsResult && txnsResult.Error && !txnsResult.CurrentAccountLastTransactions) {
++      const defaultStartStr = defaultStartMoment.format(DATE_FORMAT);
++      const wider = defaultStartStr < startDateStr ? await (0, _fetch.fetchGetWithinPage)(page, txnsUrlFrom(defaultStartStr)) : txnsResult;
++      if (wider && !wider.Error && wider.CurrentAccountLastTransactions) {
++        const block = wider.CurrentAccountLastTransactions;
++        const inRange = txns => (txns ?? []).filter(t => (0, _moment.default)(t.OperationDate, DATE_FORMAT).format(DATE_FORMAT) >= startDateStr);
++        txnsResult = {
++          ...wider,
++          CurrentAccountLastTransactions: {
++            ...block,
++            OperationEntry: inRange(block.OperationEntry),
++          },
++        };
++      } else if (isNoTransactionsInRange(wider) || isNoTransactionsInRange(txnsResult)) {
++        accountsData.push({ accountNumber, txns: [] });
++        continue;
++      }
++    }
+     if (!txnsResult || txnsResult.Error || !txnsResult.CurrentAccountLastTransactions) {
+       return {
+         success: false,
 diff --git a/node_modules/israeli-bank-scrapers/lib/scrapers/visa-cal.js b/node_modules/israeli-bank-scrapers/lib/scrapers/visa-cal.js
 index 1e38c90..995b204 100644
 --- a/node_modules/israeli-bank-scrapers/lib/scrapers/visa-cal.js
