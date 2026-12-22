@@ -790,7 +790,11 @@ function Wallet({
             }}
             aria-hidden={mode.kind !== 'stack' || undefined}
           >
-            <div className="wallet-pocket__leather">
+            {/* The shadow and the notch's mask stay behind the text, not around it (globals.css) */}
+            <div className="wallet-pocket__shape" aria-hidden>
+              <div className="wallet-pocket__leather" />
+            </div>
+            <div className="wallet-pocket__content">
               <div className="wallet-pocket__body wallet-pocket__deboss">
                 <p className="wallet-pocket__label">{kind === 'banks' ? 'יתרה בכל החשבונות' : 'סה״כ חיובים בכל הכרטיסים'}</p>
                 {/* Hidden until the page gives the total; on the first visit it rolls up from 0, later from the last total */}
