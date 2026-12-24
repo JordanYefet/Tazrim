@@ -11,6 +11,7 @@ import { formatCurrencyWhole } from '@/lib/utils/currency'
 import { isCardPaymentRow } from '@/lib/insights/bank-categories'
 import { CategoryPill } from '@/components/categories/category-picker'
 import { ResultCategoryWindow, type PickerData } from '@/components/transactions/result-category-window'
+import { rememberSearch } from '@/lib/search/return'
 import { saveResultCategory, type ResultScope } from '@/components/transactions/save-result-category'
 import { useOptimisticRows } from '@/hooks/use-optimistic-rows'
 import { keysChange, resultChangeHits, resultKey as keyOf, type RowChange } from '@/lib/tables/category-change'
@@ -563,6 +564,8 @@ function Results({ initial, queryString, terms, picker, cards, uncategorizedOnly
       <SearchResultList
         results={results}
         terms={terms}
+        // Opening a result keeps this search for the way back (lib/search/return.ts)
+        onNavigate={() => rememberSearch(queryString)}
         categoryInActions
         leading={
           selecting
