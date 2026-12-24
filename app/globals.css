@@ -2460,3 +2460,10 @@ html[data-a11y*='text-'] dl a > dt { flex-basis: 7rem; }
 @media (prefers-reduced-motion: reduce) {
   .log-console * { transition: none !important; animation: none !important; }
 }
+
+/* The lists' day headers (components/transactions/day-grouped-rows.tsx, ENG-169) ease in when the list returns to
+   date order after a sort by amount or name */
+.day-header { animation: page-in var(--motion-base) var(--ease-ui) backwards; }
+@media (prefers-reduced-motion: reduce) {
+  .day-header { animation: none; }
+}

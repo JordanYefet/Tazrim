@@ -4,7 +4,7 @@ import { startTransition, useRef, useState, type ReactNode } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { formatDate } from '@/lib/utils/date'
 import { formatCurrency, formatCurrencyWhole } from '@/lib/utils/currency'
-import { X, EyeOff, Eye, ArrowLeftRight } from 'lucide-react'
+import { X, EyeOff, Eye, ArrowLeftRight, StickyNote } from 'lucide-react'
 import { cn } from '@/lib/utils/cn'
 import { UnusualBadge } from '@/components/insights/unusual-badge'
 import type { UnusualFlag } from '@/lib/insights/unusual'
@@ -13,18 +13,20 @@ import { MarkRecurringButton } from '@/components/recurring/mark-recurring'
 import type { RowSeries } from '@/lib/insights/recurring-overrides'
 import { CARD_PAYMENT_CATEGORY, directionOf, isCardPaymentRow } from '@/lib/insights/bank-categories'
 import { ColumnPicker } from '@/components/ui/column-picker'
-import { useColumnMotion } from '@/hooks/use-column-motion'
 import { useExit } from '@/hooks/use-exit'
 import { useRiseIn } from '@/hooks/use-rise-in'
-import { BANK_COLUMNS, columnsLine, type BankColumn } from '@/lib/tables/columns'
-import { CategoryPicker, CategoryPill, CONTAINS_SCOPE, containsScope } from '@/components/categories/category-picker'
+import { columnsLine, type BankColumn } from '@/lib/tables/columns'
+import { CategoryPicker, CONTAINS_SCOPE, containsScope } from '@/components/categories/category-picker'
 import { suggestKeyword } from '@/lib/insights/keyword-rules'
 import { BulkCategoryBar } from '@/components/categories/bulk-category-bar'
-import { AccountTag, tableScope, type TableAccount } from '@/components/accounts/account-tag'
+import { tableScope, type TableAccount } from '@/components/accounts/account-tag'
 import { CardPaymentBadges } from '@/components/bank/card-payment-badge'
 import type { BadgeCard } from '@/lib/accounts/payment-badge'
 import { useTargetRow } from '@/hooks/use-target-row'
-import { PhoneTransactionRows, PhoneRowActions, dayKey } from '@/components/transactions/phone-rows'
+import { PhoneRowActions, dayKey } from '@/components/transactions/phone-rows'
+import { DayGroupedRows } from '@/components/transactions/day-grouped-rows'
+import { SortMenu } from '@/components/transactions/sort-menu'
+import { DEFAULT_ROW_SORT, type RowSort } from '@/lib/tables/row-sort'
 import { useOptimisticRows } from '@/hooks/use-optimistic-rows'
 import { bankChangeHits, idsChange, type BankScope } from '@/lib/tables/category-change'
 import type { SearchResult } from '@/lib/search/query'
@@ -32,9 +34,6 @@ import { transferLabel } from '@/lib/insights/transfer'
 import { TransferDialog, type TransferChoice, type TransferTarget } from '@/components/bank/transfer-dialog'
 import { categoryColorOf } from '@/lib/utils/category-colors'
 
-const LABEL = Object.fromEntries(BANK_COLUMNS.map(c => [c.key, c.label])) as Record<BankColumn, string>
-const BANK_KEYS = BANK_COLUMNS.map(c => c.key)
-const TH = 'text-start py-2.5 px-4 font-medium text-xs text-muted-foreground'
 
 interface BankTx {
   id: string
@@ -128,7 +127,8 @@ export function BankTransactionsTable({
   transferTargets?: TransferTarget[]
 }) {
   const [columns, setColumns] = useState(initialColumns as BankColumn[])
-  const { shown: shownColumns, cellClass: columnClass } = useColumnMotion(BANK_KEYS, columns)
+  // The list's order (ENG-168): by date, grouped by day, unless the sort button picks amount or name
+  const [sort, setSort] = useState<RowSort>(DEFAULT_ROW_SORT)
   const router = useRouter()
   const params = useSearchParams()
   // The rows as saved; `transactions` shows the saves still in flight on top (hooks/use-optimistic-rows.ts)
@@ -297,10 +297,6 @@ export function BankTransactionsTable({
     })
   }
 
-  /** A suggestion's click: this row only, as "רק תנועה זו" would save it */
-  function acceptSuggestion(tx: BankTx, category: string) {
-    saveCategory('row', tx, category)
-  }
 
   async function toggleIgnored(tx: BankTx) {
     // An ignored row takes no category, so it leaves the selection
@@ -432,6 +428,7 @@ export function BankTransactionsTable({
         </div>
         <div className="ms-auto flex items-center gap-3">
           {/* Desktop: columns of the table; phones: a line under every row */}
+          <SortMenu value={sort} onChange={setSort} />
           <ColumnPicker kind="bank" shown={columns} onChange={next => setColumns(next as BankColumn[])} />
           {/* 44px tall (the padding, taken back by the margin so the toolbar keeps its height), not wider than its text */}
           <label className="-my-3 flex min-h-11 items-center gap-2 py-3 text-sm text-muted-foreground cursor-pointer select-none">
@@ -462,216 +459,95 @@ export function BankTransactionsTable({
 
       {/* Table; data-swap: it eases in when the page swaps the rows (components/ui/data-swap.tsx) */}
       <div ref={tableRef} data-swap className="rounded-xl surface overflow-hidden">
-        <PhoneTransactionRows
+        <DayGroupedRows
           rows={phoneRows}
+          sort={sort}
           selected={selected}
           canSelect={r => selectable(txById.get(r.id)!)}
           onToggle={toggleSelected}
           onOpen={r => setPicking(r.id)}
           showAccount={scope.several}
           categoryColor={r => (r.category ? (categoryColors[r.category] ?? categoryColorOf(r.category)) : undefined)}
-          // "עמודות" on phones: the picked ones as a line under every row
+          selectAll={{ checked: allSelected, indeterminate: selected.size > 0 && !allSelected, disabled: selectableRows.length === 0, onToggle: toggleAll }}
+          // One account: its balance after the row, on wide screens
+          sideNote={scope.several ? undefined : r => `יתרה ${formatCurrency(txById.get(r.id)!.balance)}`}
+          // "עמודות": the picked ones as a line under every row
           extra={columns.length ? r => columnsLine('bank', columns, { reference: txById.get(r.id)!.reference }) : undefined}
           meta={r => {
             const tx = txById.get(r.id)!
-            return !tx.ignored && isCardPaymentRow(tx) ? (
-              <CardPaymentBadges
-                descriptions={[tx.originalDescription, tx.description]}
-                bankAccountId={tx.accountId ?? accountId}
-                date={tx.date}
-                cards={cards}
-              />
-            ) : null
+            if (tx.ignored) return null
+            return (
+              <>
+                {isCardPaymentRow(tx) && (
+                  <CardPaymentBadges
+                    descriptions={[tx.originalDescription, tx.description]}
+                    bankAccountId={tx.accountId ?? accountId}
+                    date={tx.date}
+                    cards={cards}
+                  />
+                )}
+                {unusual[tx.id]?.map(f => <UnusualBadge key={f.reason} flag={f} className="align-middle" />)}
+              </>
+            )
+          }}
+          actions={r => {
+            const tx = txById.get(r.id)!
+            return (
+              <>
+                {/* The note, edited in place (wide screens) */}
+                {editing?.id === tx.id && editing.field === 'note' ? (
+                  <input
+                    autoFocus
+                    aria-label="הערה"
+                    className="w-40 rounded-md border bg-background px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-ring"
+                    value={editing.value}
+                    onChange={e => setEditing({ ...editing, value: e.target.value })}
+                    onBlur={saveEdit}
+                    onKeyDown={e => { if (e.key === 'Enter') saveEdit(); if (e.key === 'Escape') setEditing(null) }}
+                  />
+                ) : (
+                  <button
+                    onClick={() => setEditing({ id: tx.id, field: 'note', value: tx.note })}
+                    aria-label={tx.note ? 'עריכת הערה' : 'הוספת הערה'}
+                    title={tx.note ? 'עריכת הערה' : 'הוספת הערה'}
+                    className="inline-flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:bg-muted"
+                  >
+                    <StickyNote className={cn('h-3.5 w-3.5', tx.note ? 'text-primary' : 'text-muted-foreground')} />
+                  </button>
+                )}
+                {/* Mark as recurring (ENG-71): expenses only; other rows keep its place */}
+                {!tx.ignored && tx.debit > 0 ? (
+                  <MarkRecurringButton source="bank" transactionId={tx.id} seriesName={recurring[tx.id]?.name} className="align-middle" />
+                ) : (
+                  <span aria-hidden className="inline-block h-7 w-7" />
+                )}
+                {/* A transfer between own accounts (ENG-30); the card payment has none */}
+                {isCardPaymentRow(tx) ? (
+                  <span aria-hidden className="inline-block h-7 w-7" />
+                ) : (
+                  <button
+                    onClick={() => setTransferring(tx.id)}
+                    aria-label={tx.transfer ? 'עריכת העברה בין החשבונות שלי' : 'סימון כהעברה בין החשבונות שלי'}
+                    title="העברה בין החשבונות שלי"
+                    className="inline-flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:bg-muted"
+                  >
+                    <ArrowLeftRight className={cn('h-3.5 w-3.5', tx.transfer ? 'text-primary' : 'text-muted-foreground')} />
+                  </button>
+                )}
+                <button
+                  onClick={() => toggleIgnored(tx)}
+                  aria-label={tx.ignored ? 'בטל התעלמות' : 'התעלם מעסקה'}
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:bg-muted"
+                >
+                  {tx.ignored ? <Eye className="h-3.5 w-3.5 text-primary" /> : <EyeOff className="h-3.5 w-3.5 text-muted-foreground" />}
+                </button>
+              </>
+            )
           }}
         />
         {transactions.length === 0 && (
-          <p className="text-center py-10 text-muted-foreground text-sm md:hidden">אין עסקאות לתקופה זו</p>
+          <p className="text-center py-10 text-muted-foreground text-sm">אין עסקאות לתקופה זו</p>
         )}
-        <div className="hidden overflow-x-auto md:block">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b bg-muted/50">
-                <th className="w-0 py-2.5 ps-4 pe-0">
-                  <label className="-m-3.5 inline-flex p-3.5 align-middle">
-                    <input
-                      type="checkbox"
-                      aria-label="בחירת כל התנועות שנטענו"
-                      checked={allSelected}
-                      ref={el => { if (el) el.indeterminate = selected.size > 0 && !allSelected }}
-                      disabled={selectableRows.length === 0}
-                      onChange={toggleAll}
-                      className="accent-primary h-4 w-4 cursor-pointer disabled:cursor-default"
-                    />
-                  </label>
-                </th>
-                {[
-                  'תאריך',
-                  'תיאור',
-                  ...(scope.several ? ['חשבון'] : []),
-                  'קטגוריה',
-                  'חובה',
-                  'זכות',
-                  ...(scope.several ? [] : ['יתרה']),
-                  'הערה',
-                ].map((h, i) => (
-                  <th key={i} className={TH}>{h}</th>
-                ))}
-                {/* Optional columns slide in and fade out as they're picked (useColumnMotion) */}
-                {shownColumns.map(c => (
-                  <th key={c} className={cn(TH, columnClass(c))}>{LABEL[c]}</th>
-                ))}
-                <th className={TH}><span className="sr-only">פעולות</span></th>
-              </tr>
-            </thead>
-            <tbody>
-              {transactions.map(tx => (
-                <tr
-                  key={tx.id}
-                  data-row-id={tx.id}
-                  className={cn(
-                    'border-b transition-colors hover:bg-muted/30',
-                    tx.ignored && 'opacity-40',
-                    selected.has(tx.id) && 'bg-primary/5'
-                  )}
-                >
-                  <td className="w-0 py-2.5 ps-4 pe-0">
-                    {/* The padding widens the tap target past the small box, for phones */}
-                    <label className="-m-3.5 inline-flex p-3.5 align-middle">
-                      <input
-                        type="checkbox"
-                        aria-label={`בחירת ${tx.description}`}
-                        checked={selected.has(tx.id)}
-                        disabled={!selectable(tx)}
-                        onChange={() => toggleSelected(tx.id)}
-                        className="accent-primary h-4 w-4 cursor-pointer disabled:cursor-default disabled:opacity-30"
-                      />
-                    </label>
-                  </td>
-                  <td className="py-2.5 px-4 whitespace-nowrap text-muted-foreground text-xs">{formatDate(tx.date)}</td>
-                  <td className="py-2.5 px-4 min-w-[140px]">
-                    {tx.ignored ? (
-                      <span className="line-through text-muted-foreground">{tx.description}</span>
-                    ) : (
-                      <span
-                        className="cursor-pointer hover:text-primary transition-colors"
-                        onClick={() => filterMerchant(tx.description)}
-                      >
-                        {tx.description}
-                      </span>
-                    )}
-                    {/* A card payment: the card(s) it paid, each opening that card's month */}
-                    {!tx.ignored && isCardPaymentRow(tx) && (
-                      <CardPaymentBadges
-                        descriptions={[tx.originalDescription, tx.description]}
-                        bankAccountId={tx.accountId ?? accountId}
-                        date={tx.date}
-                        cards={cards}
-                        className="ms-1.5"
-                      />
-                    )}
-                    {!tx.ignored && unusual[tx.id]?.map(f => (
-                      <UnusualBadge key={f.reason} flag={f} className="ms-1.5 align-middle" />
-                    ))}
-                    {/* Manual recurring series: its name as a label that opens the sheet (ENG-71).
-                        Phones get the mark action here too, so it needs no sideways scroll. */}
-                    {!tx.ignored && recurring[tx.id]?.manual ? (
-                      <MarkRecurringButton variant="label" source="bank" transactionId={tx.id} seriesName={recurring[tx.id].name} className="ms-1.5" />
-                    ) : (
-                      !tx.ignored && tx.debit > 0 && (
-                        <MarkRecurringButton source="bank" transactionId={tx.id} seriesName={recurring[tx.id]?.name} className="ms-1 align-middle sm:hidden" />
-                      )
-                    )}
-                  </td>
-                  {scope.several && (
-                    <td className="py-2.5 px-4">
-                      <AccountTag account={tx.accountId ? scope.byId.get(tx.accountId) : undefined} />
-                    </td>
-                  )}
-                  <td className="py-2.5 px-4 min-w-[140px] align-top">
-                    <CategoryCell
-                      tx={tx}
-                      color={tx.category ? categoryColors[tx.category] : undefined}
-                      onOpen={() => setPicking(tx.id)}
-                      onOpenTransfer={() => setTransferring(tx.id)}
-                      onSuggest={category => acceptSuggestion(tx, category)}
-                    />
-                  </td>
-                  <td className="py-2.5 px-4 text-[hsl(var(--expense))] font-medium tabular-nums">
-                    <span data-money data-flow={tx.transfer ? undefined : 'out'} className={cn(tx.transfer && 'text-muted-foreground')}>{tx.debit > 0 ? formatCurrency(tx.debit) : ''}</span>
-                  </td>
-                  <td className="py-2.5 px-4 text-[hsl(var(--income))] font-medium tabular-nums">
-                    <span data-money data-flow={tx.transfer ? undefined : 'in'} className={cn(tx.transfer && 'text-muted-foreground')}>{tx.credit > 0 ? formatCurrency(tx.credit) : ''}</span>
-                  </td>
-                  {!scope.several && (
-                    <td className="py-2.5 px-4 whitespace-nowrap text-muted-foreground tabular-nums"><span data-money>{formatCurrency(tx.balance)}</span></td>
-                  )}
-                  <td className="py-2.5 px-4 min-w-[120px]">
-                    {editing?.id === tx.id && editing.field === 'note' ? (
-                      <input
-                        autoFocus
-                        className="w-full border rounded-md px-2 py-1 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-ring"
-                        value={editing.value}
-                        onChange={e => setEditing({ ...editing, value: e.target.value })}
-                        onBlur={saveEdit}
-                        onKeyDown={e => { if (e.key === 'Enter') saveEdit(); if (e.key === 'Escape') setEditing(null) }}
-                      />
-                    ) : (
-                      <span
-                        className="cursor-pointer text-muted-foreground hover:text-primary transition-colors text-xs"
-                        onClick={() => setEditing({ id: tx.id, field: 'note', value: tx.note })}
-                      >
-                        {tx.note || '+ הוסף הערה'}
-                      </span>
-                    )}
-                  </td>
-                  {shownColumns.includes('reference') && (
-                    <td className={cn('py-2.5 px-4 whitespace-nowrap text-xs text-muted-foreground tabular-nums', columnClass('reference'), tx.ignored && 'line-through')}>
-                      {tx.reference && <span dir="ltr">{tx.reference}</span>}
-                    </td>
-                  )}
-                  <td className="py-2.5 px-4 text-center whitespace-nowrap">
-                    {/* Mark as recurring (ENG-71): expenses only. Other rows keep its place empty,
-                        so the hide button sits in the same spot on every row */}
-                    {!tx.ignored && tx.debit > 0 ? (
-                      <MarkRecurringButton source="bank" transactionId={tx.id} seriesName={recurring[tx.id]?.name} className="me-0.5 align-middle max-sm:hidden" />
-                    ) : (
-                      <span aria-hidden className="me-0.5 inline-block h-7 w-7 align-middle max-sm:hidden" />
-                    )}
-                    {/* A transfer between own accounts (ENG-30), in the same place on every row;
-                        the card payment has none (it is counted its own way) */}
-                    {isCardPaymentRow(tx) ? (
-                      <span aria-hidden className="me-0.5 inline-block h-7 w-7 align-middle max-sm:hidden" />
-                    ) : (
-                      <button
-                        onClick={() => setTransferring(tx.id)}
-                        aria-label={tx.transfer ? 'עריכת העברה בין החשבונות שלי' : 'סימון כהעברה בין החשבונות שלי'}
-                        title="העברה בין החשבונות שלי"
-                        className="relative me-0.5 inline-flex h-7 w-7 items-center justify-center rounded-md align-middle transition-colors hover:bg-muted max-sm:hidden before:absolute before:-inset-y-[8px] before:inset-x-0 before:content-['']"
-                      >
-                        <ArrowLeftRight className={cn('h-3.5 w-3.5', tx.transfer ? 'text-primary' : 'text-muted-foreground')} />
-                      </button>
-                    )}
-                    <button
-                      onClick={() => toggleIgnored(tx)}
-                      aria-label={tx.ignored ? 'בטל התעלמות' : 'התעלם מעסקה'}
-                      // The 22px button's hit area: 44px tall, and sideways only into its own cell's end padding
-                      // (never into the recurring button before it)
-                      className="relative p-1 rounded-md hover:bg-muted transition-colors align-middle before:absolute before:-inset-y-[11px] before:start-0 before:-end-4 before:content-['']"
-                    >
-                      {tx.ignored
-                        ? <Eye className="h-3.5 w-3.5 text-primary" />
-                        : <EyeOff className="h-3.5 w-3.5 text-muted-foreground" />
-                      }
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {transactions.length === 0 && (
-            <p className="text-center py-10 text-muted-foreground text-sm">אין עסקאות לתקופה זו</p>
-          )}
-        </div>
       </div>
 
       {hasMore && (
@@ -783,54 +659,6 @@ function BankCategoryWindow({ tx, generic, categories, colors, onClose, onSave, 
       extraAction={!generic && shown ? { label: 'זה תיאור כללי', onClick: category => onMarkGeneric(shown, category) } : undefined}
       onSave={(category, scope, pattern) => (shown ? onSave(shown, category, scope, pattern) : undefined)}
     />
-  )
-}
-
-/**
- * A row's category: a pill that opens the category window (CategoryPicker, as on the
- * card table), with the suggestion under it while the row has none.
- * The card payment has none: its breakdown is the card's own categories.
- */
-function CategoryCell({ tx, color, onOpen, onOpenTransfer, onSuggest }: {
-  tx: BankTx
-  color?: string
-  onOpen: () => void
-  onOpenTransfer: () => void
-  onSuggest: (category: string) => void
-}) {
-  if (isCardPaymentRow(tx)) {
-    return <span className="text-xs text-muted-foreground" title="הפירוט לפי קטגוריה נמצא בכרטיס">{CARD_PAYMENT_CATEGORY}</span>
-  }
-  if (tx.ignored) {
-    return <span className="line-through text-muted-foreground text-xs">{tx.category ?? ''}</span>
-  }
-  // A transfer has no category: its label sits in the pill's place (same size, so rows keep their height) and opens its window
-  if (tx.transfer) {
-    return (
-      <button
-        onClick={onOpenTransfer}
-        title={labelOf(tx)}
-        className="relative inline-flex h-7 w-40 items-center gap-1.5 rounded-full bg-muted/60 px-2.5 text-xs text-muted-foreground transition-[background-color,transform] duration-fast hover:bg-muted active:scale-[0.97] before:absolute before:inset-x-0 before:-inset-y-2"
-      >
-        <ArrowLeftRight className="h-3 w-3 shrink-0" aria-hidden />
-        <bdi className="min-w-0 flex-1 truncate text-start">{labelOf(tx)}</bdi>
-      </button>
-    )
-  }
-  return (
-    <div className="flex flex-col items-start gap-1">
-      <CategoryPill name={tx.category} color={color} onClick={onOpen} />
-      {/* A quiet guess under the pill while the row has no category */}
-      {tx.suggestion && !tx.category && (
-        <button
-          onClick={() => onSuggest(tx.suggestion!.category)}
-          title={`כמו ${formatCurrency(tx.suggestion.fromAmount)} ב־${formatDate(tx.suggestion.fromDate)}`}
-          className="block max-w-40 truncate rounded-full border border-dashed border-foreground/20 px-2 py-0.5 text-xs text-muted-foreground hover:border-primary/50 hover:text-primary transition-colors"
-        >
-          <bdi>{tx.suggestion.category}</bdi>?
-        </button>
-      )}
-    </div>
   )
 }
 
