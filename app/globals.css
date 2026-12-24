@@ -38,6 +38,7 @@
     --motion-fast: 240ms;
     --motion-base: 380ms;
     --motion-page: 600ms;
+    --motion-page-return: 250ms;
     --ease-ui: cubic-bezier(0.23, 1, 0.32, 1);
     --ease-spring: cubic-bezier(0.32, 0.72, 0, 1);
 
@@ -829,6 +830,10 @@ html {
    .page-in on the page's wrapper: its children except the h1 / header ease in.
    The wallet pages (/cards, /banks) do the same with __beside / __rest. */
 .page-in > :not(h1, header) { animation: page-in var(--motion-page) var(--ease-ui) backwards; }
+/* Back at a section already shown (components/layout/page-return.tsx, ENG-173): the same rise, much shorter */
+[data-page-return] .page-in > :not(h1, header),
+[data-page-return] .wallet-shell__beside,
+[data-page-return] .wallet-shell__rest { animation-duration: var(--motion-page-return); }
 @keyframes page-in { from { opacity: 0; transform: translateY(6px); } }
 @media (prefers-reduced-motion: reduce) {
   .page-in > :not(h1, header) { animation: none; }
