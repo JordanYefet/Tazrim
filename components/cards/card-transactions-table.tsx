@@ -25,6 +25,7 @@ import { useOptimisticRows } from '@/hooks/use-optimistic-rows'
 import { cardChangeHits, idsChange, type CardScope } from '@/lib/tables/category-change'
 import type { SearchResult } from '@/lib/search/query'
 import { MoneyText } from '@/components/ui/money-text'
+import { categoryColorOf } from '@/lib/utils/category-colors'
 
 interface CCTx {
   id: string
@@ -407,7 +408,7 @@ export function CardTransactionsTable({
           onToggle={toggleSelected}
           onOpen={r => setPicking(r.id)}
           showAccount={scope.several}
-          categoryColor={r => (r.category ? categoryColors[r.category] : undefined)}
+          categoryColor={r => (r.category ? (categoryColors[r.category] ?? categoryColorOf(r.category)) : undefined)}
           amountNote={r => {
             const tx = txById.get(r.id)!
             return !tx.ignored && tx.originalCurrency !== '₪' && !columns.includes('originalAmount')
@@ -661,7 +662,7 @@ function CardCategoryWindow({ tx, categories, colors, onClose, onSave, onFilterM
       detail={shown?.notes || undefined}
       amount={shown ? formatCurrency(shown.chargedAmount) : ''}
       amountTone="expense"
-      categories={categories.map(c => ({ name: c.name, color: colors[c.name] }))}
+      categories={categories.map(c => ({ name: c.name, color: colors[c.name] ?? categoryColorOf(c.name) }))}
       createKind="EXPENSE"
       bodyDisabled={!!shown?.ignored}
       merchantYear={shown ? { source: 'card', id: shown.id, year: new Date(shown.billingDate).getFullYear() } : undefined}

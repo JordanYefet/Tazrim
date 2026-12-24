@@ -30,6 +30,7 @@ import { bankChangeHits, idsChange, type BankScope } from '@/lib/tables/category
 import type { SearchResult } from '@/lib/search/query'
 import { transferLabel } from '@/lib/insights/transfer'
 import { TransferDialog, type TransferChoice, type TransferTarget } from '@/components/bank/transfer-dialog'
+import { categoryColorOf } from '@/lib/utils/category-colors'
 
 const LABEL = Object.fromEntries(BANK_COLUMNS.map(c => [c.key, c.label])) as Record<BankColumn, string>
 const BANK_KEYS = BANK_COLUMNS.map(c => c.key)
@@ -468,7 +469,7 @@ export function BankTransactionsTable({
           onToggle={toggleSelected}
           onOpen={r => setPicking(r.id)}
           showAccount={scope.several}
-          categoryColor={r => (r.category ? categoryColors[r.category] : undefined)}
+          categoryColor={r => (r.category ? (categoryColors[r.category] ?? categoryColorOf(r.category)) : undefined)}
           // "עמודות" on phones: the picked ones as a line under every row
           extra={columns.length ? r => columnsLine('bank', columns, { reference: txById.get(r.id)!.reference }) : undefined}
           meta={r => {
@@ -756,7 +757,7 @@ function BankCategoryWindow({ tx, generic, categories, colors, onClose, onSave, 
       detail={shown?.note || undefined}
       amount={shown ? formatCurrency(out ? shown.debit : shown.credit) : ''}
       amountTone={out ? 'expense' : 'income'}
-      categories={categories.map(c => ({ name: c.name, color: colors[c.name] }))}
+      categories={categories.map(c => ({ name: c.name, color: colors[c.name] ?? categoryColorOf(c.name) }))}
       createKind={out ? 'EXPENSE' : 'INCOME'}
       current={shown?.category ?? null}
       allowNone
@@ -852,7 +853,7 @@ function BankBulkBar({ rows, expenseCategories, incomeCategories, colors, onAppl
       kind={directions.size > 1 ? 'mixed' : income ? 'income' : 'expense'}
       context={income ? 'תנועות נכנסות בבנק' : 'תנועות יוצאות בבנק'}
       amount={formatCurrencyWhole(rows.reduce((s, r) => s + (income ? r.credit : r.debit), 0))}
-      categories={categories.map(c => ({ name: c.name, color: colors[c.name] }))}
+      categories={categories.map(c => ({ name: c.name, color: colors[c.name] ?? categoryColorOf(c.name) }))}
       allowNone
       onApply={onApply}
       onClear={onClear}

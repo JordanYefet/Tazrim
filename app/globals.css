@@ -77,6 +77,17 @@
     --category-8: var(--chart-8);
     --category-9: var(--chart-9);
     --category-10: var(--chart-10);
+    /* Slots 11-20 (ENG-167, a fixed colour per category): more hues so 26 starting categories need few repeats */
+    --category-11: #4a63d1;
+    --category-12: #c99a1e;
+    --category-13: #b0479e;
+    --category-14: #8d6e4a;
+    --category-15: #e0577a;
+    --category-16: #1f7f9a;
+    --category-17: #6b5bd6;
+    --category-18: #8f9a22;
+    --category-19: #c24f2a;
+    --category-20: #0e9f6e;
   }
 
   .dark {
@@ -133,6 +144,16 @@
     --category-8: #d77bb2;
     --category-9: #81af50;
     --category-10: #3bb0c0;
+    --category-11: #7f93ea;
+    --category-12: #d6b04e;
+    --category-13: #cf74bd;
+    --category-14: #b8977a;
+    --category-15: #ec8399;
+    --category-16: #45adc6;
+    --category-17: #9488ea;
+    --category-18: #b2bd4e;
+    --category-19: #e0805c;
+    --category-20: #3fc191;
   }
 }
 

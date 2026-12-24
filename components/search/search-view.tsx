@@ -21,6 +21,7 @@ import { SearchEmptyState, SearchNoResults } from './search-states'
 import { useDataSwap } from '@/hooks/use-data-swap'
 import { CardPaymentBadges } from '@/components/bank/card-payment-badge'
 import type { BadgeCard } from '@/lib/accounts/payment-badge'
+import { categoryColorOf } from '@/lib/utils/category-colors'
 
 interface AccountOption {
   id: string
@@ -552,7 +553,7 @@ function Results({ initial, queryString, terms, picker, cards, uncategorizedOnly
             kind={bulkKind}
             context={bulkContext(mix, bulkKind === 'income')}
             amount={all ? undefined : formatCurrencyWhole(chosen.reduce((sum, r) => sum + Math.abs(r.amount), 0))}
-            categories={(bulkKind === 'income' ? picker.income : picker.expense).map(name => ({ name, color: picker.colors[name] }))}
+            categories={(bulkKind === 'income' ? picker.income : picker.expense).map(name => ({ name, color: picker.colors[name] ?? categoryColorOf(name) }))}
             allowNone={!mix.card}
             onApply={saveBulk}
             onClear={clearSelection}
@@ -595,7 +596,7 @@ function Results({ initial, queryString, terms, picker, cards, uncategorizedOnly
             {!r.ignored && !r.transfer && !isCardPayment(r) && (
               <CategoryPill
                 name={known(r.category)}
-                color={known(r.category) ? picker.colors[r.category!] : undefined}
+                color={known(r.category) ? (picker.colors[r.category!] ?? categoryColorOf(r.category!)) : undefined}
                 sourceName={known(r.category) ? undefined : r.category}
                 onClick={() => setPicking(r)}
                 className="w-28 sm:w-40"

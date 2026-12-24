@@ -11,6 +11,7 @@ import { useOptimisticRows } from '@/hooks/use-optimistic-rows'
 import { applyChange, keysChange, resultChangeHits, type RowChange } from '@/lib/tables/category-change'
 import { RollingNumber } from '@/components/ui/rolling-number'
 import type { SearchResult } from '@/lib/search/query'
+import { categoryColorOf } from '@/lib/utils/category-colors'
 
 const NONE: ReadonlySet<string> = new Set()
 const never = () => false
@@ -44,7 +45,7 @@ export function CategoryMonthList({ rows, title, total, picker, emptyText }: {
     setSaved(rows)
   }
   const [shown, show] = useOptimisticRows(saved)
-  const colorOf = (r: SearchResult) => (r.category ? picker.colors[r.category] : undefined)
+  const colorOf = (r: SearchResult) => (r.category ? (picker.colors[r.category] ?? categoryColorOf(r.category)) : undefined)
   const yours = new Set([...picker.expense, ...picker.income])
   const known = (category?: string) => (category && yours.has(category) ? category : null)
 
@@ -102,7 +103,7 @@ export function CategoryMonthList({ rows, title, total, picker, emptyText }: {
                 r.ignored ? null : (
                   <CategoryPill
                     name={known(r.category)}
-                    color={known(r.category) ? picker.colors[r.category!] : undefined}
+                    color={known(r.category) ? (picker.colors[r.category!] ?? categoryColorOf(r.category!)) : undefined}
                     sourceName={known(r.category) ? undefined : r.category}
                     onClick={() => setPicking(r)}
                   />

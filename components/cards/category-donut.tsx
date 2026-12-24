@@ -12,10 +12,9 @@ import { describeShares } from '@/lib/a11y/chart-summary'
 import { RollingNumber } from '@/components/ui/rolling-number'
 import { ChartHeader, SECTION } from '@/components/accounts/page-parts'
 import { CategoryAnalysisLink } from '@/components/cards/category-analysis-link'
-import { categoryColor } from '@/lib/utils/category-colors'
+import { categoryColorOf } from '@/lib/utils/category-colors'
 
 // CSS vars (defined per theme in globals.css) so SSR and client markup match
-const COLORS = Array.from({ length: 10 }, (_, i) => categoryColor(i + 1))
 
 type Tone = 'expense' | 'income'
 const TONE_TEXT: Record<Tone, string> = {
@@ -52,7 +51,7 @@ function CategoryDonutInner({
   // Entrance on the shared page beat (ENG-67), in CSS; data changes tween in Recharts
   const { recharts: anim, entering } = useChartEntrance(chartData.map(d => `${d.name}:${d.value}`).join('\n'))
   // Stable per-category colors when provided, so they match the trend chart
-  const colorOf = (name: string, i: number) => colors?.[name] ?? COLORS[i % COLORS.length]
+  const colorOf = (name: string) => colors?.[name] ?? categoryColorOf(name)
   // The ring animates itself; the legend eases in when another period or filter
   // brings other categories or another order (same rows: only their numbers roll)
   const legendRef = useRef<HTMLDivElement>(null)
@@ -112,7 +111,7 @@ function CategoryDonutInner({
                 {chartData.map((entry, i) => (
                   <Cell
                     key={i}
-                    fill={colorOf(entry.name, i)}
+                    fill={colorOf(entry.name)}
                     opacity={selectedCategory && selectedCategory !== entry.name ? 0.25 : 1}
                   />
                 ))}
@@ -124,7 +123,7 @@ function CategoryDonutInner({
 
         {/* Legend as a table: category | amount, on one grid so the columns line up */}
         <div ref={legendRef} className="flex w-full min-w-0 flex-1 flex-col gap-0.5">
-          {chartData.map((entry, i) => {
+          {chartData.map(entry => {
             return (
               <button
                 key={entry.name}
@@ -136,7 +135,7 @@ function CategoryDonutInner({
                 <span className="flex min-w-0 items-center gap-2">
                   <span
                     className="inline-block h-2.5 w-2.5 shrink-0 rounded-sm"
-                    style={{ backgroundColor: colorOf(entry.name, i) }}
+                    style={{ backgroundColor: colorOf(entry.name) }}
                     aria-hidden
                   />
                   <span className="truncate text-foreground">{entry.name}</span>

@@ -18,7 +18,7 @@ import { summarizeCategoryYear } from '@/lib/insights/category-year'
 import { analysisScopeOptions, resolveAnalysisScope } from '@/lib/insights/analysis-scope'
 import { currentMonth } from '@/lib/period'
 import { analysisHref, categoryYearHref } from '@/lib/accounts/category-links'
-import { categoryColorMap, OTHER_COLOR } from '@/lib/utils/category-colors'
+import { categoryColorMap, categoryColorOf } from '@/lib/utils/category-colors'
 import { monthName, periodLabel } from '@/lib/utils/date'
 import { withResolvedPeriod } from '@/lib/period-server'
 
@@ -77,7 +77,7 @@ export default async function CategoryYearPage({
   const own = kind === 'INCOME' ? inMonthly : expenseMonthly
   // Colours as everywhere: ranked by the year's totals of the same sources
   const colors = { ...categoryColorMap(rankCategories(inMonthly)), ...categoryColorMap(rankCategories(expenseMonthly)) }
-  const color = colors[category] ?? OTHER_COLOR
+  const color = colors[category] ?? categoryColorOf(category)
 
   const summary = summarizeCategoryYear(rows, {
     kind,

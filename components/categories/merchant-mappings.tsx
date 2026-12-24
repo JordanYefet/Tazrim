@@ -6,6 +6,7 @@ import { providerLabel } from '@/lib/accounts/brands'
 import { useConfirm } from '@/components/ui/confirm-dialog'
 import { AppDialog } from '@/components/ui/app-dialog'
 import { CategoryPicker, CategoryPill } from './category-picker'
+import { categoryColorOf } from '@/lib/utils/category-colors'
 
 interface Alias {
   id: string
@@ -95,7 +96,7 @@ export function MerchantMappings({ initial, categories, colors = {} }: {
             </button>
             <CategoryPill
               name={alias.categoryOverride}
-              color={alias.categoryOverride ? colors[alias.categoryOverride] : undefined}
+              color={alias.categoryOverride ? (colors[alias.categoryOverride] ?? categoryColorOf(alias.categoryOverride)) : undefined}
               onClick={() => setPicking(alias)}
             />
           </li>
@@ -121,7 +122,7 @@ export function MerchantMappings({ initial, categories, colors = {} }: {
         title={lastPicked?.displayName ?? ''}
         amount=""
         amountTone="expense"
-        categories={categories.map(c => ({ name: c.name, color: colors[c.name] }))}
+        categories={categories.map(c => ({ name: c.name, color: colors[c.name] ?? categoryColorOf(c.name) }))}
         createKind="EXPENSE"
         current={lastPicked?.categoryOverride ?? null}
         allowNone
