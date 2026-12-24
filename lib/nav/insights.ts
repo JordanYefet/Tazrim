@@ -1,10 +1,13 @@
-/** The phone's "תובנות" tab: three pages behind one switch. */
+/**
+ * The phone's "תובנות" tab: three pages behind one switch, in the iPhone app's order (חיובים קבועים · תחזית · ניתוח).
+ * The tab opens on the recurring charges, the page people open most, until another page is picked.
+ */
 export const INSIGHTS_STORAGE_KEY = 'tazrim:insights'
-export const INSIGHTS_DEFAULT = '/projection'
+export const INSIGHTS_DEFAULT = '/recurring'
 
 export const INSIGHTS_PAGES = [
-  { href: '/projection', label: 'תחזית' },
   { href: '/recurring', label: 'קבועים', title: 'חיובים קבועים' },
+  { href: '/projection', label: 'תחזית' },
   { href: '/analysis', label: 'ניתוח', title: 'ניתוח לפי קטגוריה' },
 ] as const
 
