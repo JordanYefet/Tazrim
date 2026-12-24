@@ -19,6 +19,8 @@ import { BulkCategoryBar } from '@/components/categories/bulk-category-bar'
 import { SearchResultList } from './search-result-list'
 import { MarkRecurringButton } from '@/components/recurring/mark-recurring'
 import { SearchEmptyState, SearchNoResults } from './search-states'
+import { SearchCategoryTiles } from './category-tiles'
+import type { CategoryTile } from '@/lib/search/category-tiles'
 import { useDataSwap } from '@/hooks/use-data-swap'
 import { CardPaymentBadges } from '@/components/bank/card-payment-badge'
 import type { BadgeCard } from '@/lib/accounts/payment-badge'
@@ -41,6 +43,8 @@ interface Props {
   cards?: BadgeCard[]
   /** What a result's category window needs */
   picker: PickerData
+  /** Before anything is typed: the selected year's categories by average monthly spending (ENG-171) */
+  tiles?: { year: number; list: CategoryTile[] }
 }
 
 interface FormState {
@@ -87,7 +91,7 @@ const field =
   'h-9 w-full rounded-lg border border-border bg-muted px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring [color-scheme:light] dark:[color-scheme:dark]'
 
 /** /search: filters (kept in the URL) and the results, with "load more" through /api/search. */
-export function SearchView({ filters, queryString, page, accounts, categories, cards = [], picker }: Props) {
+export function SearchView({ filters, queryString, page, accounts, categories, cards = [], picker, tiles }: Props) {
   const router = useRouter()
   const [form, setForm] = useState<FormState>(() => toForm(filters))
   const [pending, startTransition] = useTransition()
@@ -301,7 +305,7 @@ export function SearchView({ filters, queryString, page, accounts, categories, c
 
       <div ref={resultsRef} className={cn('transition-opacity', pending && 'opacity-60')} aria-busy={pending}>
         {!criteria ? (
-          <SearchEmptyState />
+          tiles?.list.length ? <SearchCategoryTiles tiles={tiles.list} year={tiles.year} /> : <SearchEmptyState />
         ) : page.results.length === 0 ? (
           filters.amountInvalid ? null : <SearchNoResults ignoredHidden={!filters.includeIgnored} />
         ) : (
