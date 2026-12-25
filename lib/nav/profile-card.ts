@@ -16,7 +16,9 @@ export type ProfileRow = 'who' | 'sync' | 'upload' | 'settings' | 'signout'
 /**
  * The card's rows in order: the person's own rows only with someone signed in. "who" opens
  * People and devices, so that has no row of its own; signing out sits alone below the line.
+ * The read-only demo has no sync: nothing can be saved there (an upload works up to its save).
  */
-export function profileRows(signedIn: boolean): ProfileRow[] {
+export function profileRows(signedIn: boolean, readOnly = false): ProfileRow[] {
+  if (readOnly) return ['upload', 'settings']
   return signedIn ? ['who', 'sync', 'upload', 'settings', 'signout'] : ['sync', 'upload', 'settings']
 }

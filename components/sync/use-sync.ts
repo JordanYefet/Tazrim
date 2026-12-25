@@ -57,8 +57,9 @@ const createdIn = (queue: QueueView | null) => (queue?.items ?? []).reduce((n, i
  * The sync state the header button and the sheet share (ENG-91): what
  * /api/sync reports, and the run (or "sync all"), polled while it is going.
  * When new rows are stored the page refreshes, so they show at once.
+ * `enabled` false (the read-only demo, which can't sync): it never asks.
  */
-export function useSync() {
+export function useSync(enabled = true) {
   const router = useRouter()
   const [info, setInfo] = useState<SyncInfo | null>(null)
   const [run, setRun] = useState<RunView | null>(null)
@@ -81,6 +82,7 @@ export function useSync() {
   )
 
   const load = useCallback(async () => {
+    if (!enabled) return
     try {
       const res = await fetch('/api/sync', { cache: 'no-store' })
       if (!res.ok) return
@@ -91,7 +93,7 @@ export function useSync() {
     } catch {
       // Offline or the server restarting: the button keeps what it had
     }
-  }, [takeQueue])
+  }, [takeQueue, enabled])
 
   useEffect(() => {
     void load()
