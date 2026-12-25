@@ -23,4 +23,8 @@ describe('profileRows', () => {
   it('drops the person rows with the login off', () => {
     expect(profileRows(false)).toEqual(['sync', 'upload', 'settings'])
   })
+
+  it('keeps the way to Settings in the read-only demo, without the sync', () => {
+    expect(profileRows(false, true)).toEqual(['upload', 'settings'])
+  })
 })
