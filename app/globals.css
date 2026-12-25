@@ -2467,3 +2467,10 @@ html[data-a11y*='text-'] dl a > dt { flex-basis: 7rem; }
 @media (prefers-reduced-motion: reduce) {
   .day-header { animation: none; }
 }
+
+/* The closed wallet on phones (ENG-178, card-wallet.tsx): one card tall, every card inside the pocket; no lift on hover */
+@media (max-width: 1023.98px) {
+  .wallet[data-mode='stack'][data-closed] .wallet__box { height: 63.0841cqw; }
+  .wallet[data-closed] .wallet-card .wallet-card__link:hover { transform: none; }
+  .wallet[data-mode='stack'] .wallet-pocket { cursor: pointer; }
+}

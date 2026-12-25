@@ -31,6 +31,8 @@ import { formatNet } from '@/lib/utils/currency'
 import {
   MORE_ID,
   OPEN_AT_TOP_QUERY,
+  closedPlacements,
+  closedPocketTransform,
   POCKET_HEIGHT_CQW,
   placements,
   pocketTop,
@@ -512,6 +514,11 @@ function Wallet({
   const [moreOpen, setMoreOpen] = useState(false)
   const info = useMemo(() => cards.map(c => ({ id: c.id, archived: c.archived })), [cards])
   const place = useMemo(() => placements(mode, info, stackOrder), [mode, info, stackOrder])
+  // Phones (ENG-178, as the iPhone app): the stack rests closed, every card inside the pocket and only the front
+  // card's face in the notch; it arrives spread and tucks in, a tap opens it, a tap on the pocket closes it again
+  const [closed, setClosed] = useState(false)
+  const isClosed = mode.kind === 'stack' && closed
+  const closedPlace = useMemo(() => closedPlacements(place, stackOrder), [place, stackOrder])
 
   // Server render and first paint use the first mode's positions as React
   // styles; after that the positions are driven imperatively (so React never
@@ -531,6 +538,7 @@ function Wallet({
     zIndex: cards.length + 1,
     front: false,
   })
+  const closedPocket = (): CardPlacement => ({ ...pocketPlace({ kind: 'stack' }), transform: closedPocketTransform(stackOrder.length) })
   const [initialPocket] = useState(() => pocketPlace(mode))
   const lastMode = useRef(mode)
   const lastTop = useRef<number | null>(null)
@@ -632,6 +640,48 @@ function Wallet({
     }
   }, [mode, place, stackOrder, cards, heightMode.kind])
 
+  // Phones: the stack tucks into the pocket once it has arrived (spread, as the cards land), and opens again
+  // whenever it is left; a desktop (or a phone turned wide) keeps the stack open
+  useEffect(() => {
+    if (mode.kind !== 'stack') {
+      setClosed(false)
+      return
+    }
+    const phone = window.matchMedia(OPEN_AT_TOP_QUERY)
+    if (!phone.matches) return
+    const t = window.setTimeout(() => setClosed(true), prefersReducedMotion() ? 0 : 550)
+    const onChange = () => { if (!phone.matches) setClosed(false) }
+    phone.addEventListener('change', onChange)
+    return () => {
+      window.clearTimeout(t)
+      phone.removeEventListener('change', onChange)
+    }
+  }, [mode.kind])
+
+  // Closed ⇄ open: the cards and the pocket move together; the box takes the new height and the page under it
+  // slides with the cards (slideBelow)
+  const lastClosed = useRef(isClosed)
+  useLayoutEffect(() => {
+    if (lastClosed.current === isClosed) return
+    lastClosed.current = isClosed
+    if (mode.kind !== 'stack') return
+    const box = boxRef.current
+    if (box && lastBoxHeight.current !== null) {
+      const by = lastBoxHeight.current - box.offsetHeight
+      if (Math.abs(by) >= 0.5) slideBelow(box, by)
+    }
+    const to = isClosed ? closedPlace : place
+    if (pocketRef.current) moveCard(pocketRef.current, isClosed ? closedPocket() : pocketPlace(mode), {})
+    // Closing, the front card goes in first; opening, it comes out first and the others follow
+    const order = [...stackOrder].reverse()
+    order.forEach((id, k) => {
+      const el = elements.current.get(id)
+      const p = to.get(id)
+      if (el && p) moveCard(el, p, { delay: STAGGER_MS * k })
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isClosed])
+
   // The wallet itself moved on the page (the new page's heading is taller or
   // shorter): carry the cards across so they don't jump, then let them settle
   useLayoutEffect(() => {
@@ -672,7 +722,7 @@ function Wallet({
     mode.kind === 'open' && heroTotal?.accountId === mode.id && settledId === mode.id ? heroTotal : null
 
   return (
-    <div className="wallet" data-mode={mode.kind} data-kind={kind} style={walletVars(stackOrder.length) as CSSProperties}>
+    <div className="wallet" data-mode={mode.kind} data-kind={kind} data-closed={isClosed || undefined} style={walletVars(stackOrder.length) as CSSProperties}>
       <div ref={boxRef} className="wallet__box">
         {cards.map(c => {
           const p = place.get(c.id)!
@@ -706,6 +756,12 @@ function Wallet({
                       : `${cardLabel({ provider: c.provider, name: c.name, lastFour: c.lastFour, network: c.network })}${c.billingDay ? `, חיוב ב־${c.billingDay} לחודש` : ''}`
                 }
                 onClick={e => {
+                  // Closed, a tap opens the wallet first (the strips show); the next tap on a strip opens the card
+                  if (isClosed) {
+                    e.preventDefault()
+                    setClosed(false)
+                    return
+                  }
                   if (isPlainClick(e)) announceWalletRoute(href)
                 }}
               >
@@ -764,7 +820,7 @@ function Wallet({
               <button
                 type="button"
                 tabIndex={p.hidden ? -1 : undefined}
-                onClick={() => setMoreOpen(true)}
+                onClick={() => (isClosed ? setClosed(false) : setMoreOpen(true))}
                 className="wallet-card__link wallet-more"
                 aria-label={`עוד ${overflow.length} ${word}`}
               >
@@ -789,6 +845,10 @@ function Wallet({
               pointerEvents: mode.kind === 'stack' ? undefined : 'none',
             }}
             aria-hidden={mode.kind !== 'stack' || undefined}
+            // Phones: the pocket opens and closes the wallet (ENG-178)
+            onClick={() => {
+              if (mode.kind === 'stack' && window.matchMedia(OPEN_AT_TOP_QUERY).matches) setClosed(c => !c)
+            }}
           >
             {/* The shadow and the notch's mask stay behind the text, not around it (globals.css) */}
             <div className="wallet-pocket__shape" aria-hidden>

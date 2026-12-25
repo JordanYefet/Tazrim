@@ -286,3 +286,31 @@ export function translateYOf(computed: string | null | undefined): number {
   const y = parts.length > 1 ? parseFloat(parts[1]) : 0
   return Number.isFinite(y) ? y : 0
 }
+
+/**
+ * The wallet at rest on a phone (ENG-178, the iPhone app's design A2, WalletStack): closed, one card tall. The
+ * pocket's top sits a small lip under the box's top and every card stands inside it, its bottom on the pocket's
+ * bottom, so only the front card's face shows through the thumb notch. A tap opens it to the stack (each card's
+ * strip above the pocket); a tap on a strip opens that card.
+ */
+export const CLOSED_POCKET_TOP_CQW = CARD_HEIGHT_CQW - POCKET_HEIGHT_CQW
+/** A tucked card's top: its bottom on the pocket's bottom */
+export const CLOSED_CARD_TOP_CQW = CLOSED_POCKET_TOP_CQW + POCKET_HEIGHT_CQW - CARD_HEIGHT_CQW * STACK_SCALE
+/** The closed wallet's box: one card tall */
+export const CLOSED_BOX_H = `${CARD_HEIGHT_CQW}cqw`
+
+/** Every stack card's place in the closed wallet (the others keep `open`'s places) */
+export function closedPlacements(open: Map<string, CardPlacement>, stackOrder: string[]): Map<string, CardPlacement> {
+  const out = new Map(open)
+  stackOrder.forEach(id => {
+    const p = open.get(id)
+    if (!p) return
+    out.set(id, { ...p, transform: `translate3d(0, ${CLOSED_CARD_TOP_CQW}cqw, 0) scale(${STACK_SCALE})` })
+  })
+  return out
+}
+
+/** How far the pocket moves up from its stack place to close: its top a lip under the box's top */
+export function closedPocketTransform(stackCount: number): string {
+  return `translate3d(0, calc(${CLOSED_POCKET_TOP_CQW}cqw - (${pocketTopExpr(stackCount)})), 0)`
+}

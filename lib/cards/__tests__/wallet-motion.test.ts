@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
   CARD_HEIGHT_CQW,
+  CLOSED_CARD_TOP_CQW,
+  CLOSED_POCKET_TOP_CQW,
+  POCKET_HEIGHT_CQW,
+  closedPlacements,
+  closedPocketTransform,
   MORE_ID,
   STACK_SCALE,
   OPEN_Y,
@@ -229,5 +234,17 @@ describe('springSamples (keyframes Safari can run on the compositor)', () => {
 
   it('lands on the page beat like the easing', () => {
     expect(Math.abs(springSamples(0.92, springResponseFor(MOTION.page, 0.92)).duration - MOTION.page)).toBeLessThanOrEqual(25)
+  })
+})
+
+describe('the closed wallet (ENG-178)', () => {
+  it('stands every card inside the pocket, its bottom on the pocket bottom, in a box one card tall', () => {
+    expect(CLOSED_CARD_TOP_CQW + CARD_HEIGHT_CQW * STACK_SCALE).toBeCloseTo(CLOSED_POCKET_TOP_CQW + POCKET_HEIGHT_CQW, 6)
+    expect(CLOSED_POCKET_TOP_CQW + POCKET_HEIGHT_CQW).toBeCloseTo(CARD_HEIGHT_CQW, 6)
+    const open = placements({ kind: 'stack' }, [{ id: 'a', archived: false }, { id: 'b', archived: false }], ['a', 'b'])
+    const closed = closedPlacements(open, ['a', 'b'])
+    expect(closed.get('a')!.transform).toBe(closed.get('b')!.transform)
+    expect(closed.get('b')!.front).toBe(true)
+    expect(closedPocketTransform(2)).toContain(`${CLOSED_POCKET_TOP_CQW}cqw`)
   })
 })
