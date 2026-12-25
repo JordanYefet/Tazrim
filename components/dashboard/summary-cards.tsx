@@ -465,7 +465,7 @@ export function DashboardSummaryCards({
   cardSplit,
 }: Props) {
   const qs = query ? `?${query}` : ''
-  // Income and expenses open the banks page already filtered to their side (FlowFilter's ?flow=)
+  // Income and expenses open the banks page already filtered to their side (?flow=, the filter button's הכנסות / הוצאות)
   const flowQs = (flow: 'in' | 'out') => `?${query ? `${query}&` : ''}flow=${flow}`
   // Bank expenses already include the card payment, so the net is bank-only
   const net = bankIncome - bankExpense

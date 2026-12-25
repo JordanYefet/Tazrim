@@ -13,7 +13,6 @@ import { getBankBalanceAt, getBankBalanceBefore, getBankBalancePoints, getBankMo
 import { BalanceChart } from '@/components/bank/balance-chart'
 import { BankTransactionsTable } from '@/components/bank/transactions-table'
 import { DataSwap } from '@/components/ui/data-swap'
-import { FlowFilter } from '@/components/bank/flow-filter'
 import type { TableAccount } from '@/components/accounts/account-tag'
 import { getBankCategoryMonthly } from '@/lib/db/bank-categories'
 import { withCategorySuggestions } from '@/lib/db/category-suggestions'
@@ -281,7 +280,7 @@ export default async function BanksPage({ searchParams }: { searchParams: Promis
               cards={badgeCards(cardAccounts)}
               transferTargets={accounts.map(a => ({ id: a.id, name: a.displayName }))}
               activeCategory={params.category}
-              flowFilter={<FlowFilter key="flow" basePath={accountPath('BANK')} params={params} current={flow} />}
+              flow={{ basePath: accountPath('BANK'), params, current: flow }}
             />
           </DataSwap>
           </div>

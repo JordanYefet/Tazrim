@@ -24,7 +24,6 @@ import { rankCategories } from '@/lib/insights/category-insights'
 import { categoryColorMap } from '@/lib/utils/category-colors'
 import { getAccount, listAccounts } from '@/lib/db/accounts'
 import { badgeCards } from '@/lib/accounts/payment-badge'
-import { FlowFilter } from '@/components/bank/flow-filter'
 import { CARD_PAYMENT_CATEGORY, parseBankFlow, UNCATEGORIZED } from '@/lib/insights/bank-categories'
 import { asJson } from '@/lib/db/summary'
 import { getUnusualFlagMap } from '@/lib/db/unusual'
@@ -306,7 +305,7 @@ export default async function BankAccountPage({
           cards={cards}
           transferTargets={transferTargets}
           activeCategory={params.category}
-          flowFilter={<FlowFilter key="flow" basePath={accountPath('BANK', account.id)} params={params} current={flow} />}
+          flow={{ basePath: accountPath('BANK', account.id), params, current: flow }}
         />
         </DataSwap>
         </div>

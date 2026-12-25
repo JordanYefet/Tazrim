@@ -3,7 +3,7 @@
 import { startTransition, useRef, useState, type ReactNode } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { formatDate } from '@/lib/utils/date'
-import { formatCurrency, formatCurrencyWhole } from '@/lib/utils/currency'
+import { formatCurrency } from '@/lib/utils/currency'
 import { X, EyeOff, Eye, ArrowLeftRight, StickyNote } from 'lucide-react'
 import { cn } from '@/lib/utils/cn'
 import { UnusualBadge } from '@/components/insights/unusual-badge'
@@ -12,20 +12,17 @@ import { accountPath } from '@/lib/accounts/routes'
 import { MarkRecurringButton } from '@/components/recurring/mark-recurring'
 import type { RowSeries } from '@/lib/insights/recurring-overrides'
 import { CARD_PAYMENT_CATEGORY, directionOf, isCardPaymentRow } from '@/lib/insights/bank-categories'
-import { ColumnPicker } from '@/components/ui/column-picker'
-import { useExit } from '@/hooks/use-exit'
 import { useRiseIn } from '@/hooks/use-rise-in'
 import { columnsLine, type BankColumn } from '@/lib/tables/columns'
 import { CategoryPicker, CONTAINS_SCOPE, containsScope } from '@/components/categories/category-picker'
 import { suggestKeyword } from '@/lib/insights/keyword-rules'
-import { BulkCategoryBar } from '@/components/categories/bulk-category-bar'
 import { tableScope, type TableAccount } from '@/components/accounts/account-tag'
 import { CardPaymentBadges } from '@/components/bank/card-payment-badge'
 import type { BadgeCard } from '@/lib/accounts/payment-badge'
 import { useTargetRow } from '@/hooks/use-target-row'
 import { PhoneRowActions, dayKey } from '@/components/transactions/phone-rows'
 import { DayGroupedRows } from '@/components/transactions/day-grouped-rows'
-import { SortMenu } from '@/components/transactions/sort-menu'
+import { ListFilterMenu, type FlowChoice } from '@/components/transactions/list-filter-menu'
 import { DEFAULT_ROW_SORT, type RowSort } from '@/lib/tables/row-sort'
 import { useOptimisticRows } from '@/hooks/use-optimistic-rows'
 import { bankChangeHits, idsChange, type BankScope } from '@/lib/tables/category-change'
@@ -80,7 +77,7 @@ export function BankTransactionsTable({
   expenseCategories = [],
   incomeCategories = [],
   activeCategory,
-  flowFilter,
+  flow,
   genericDescriptions = [],
   categoryColors = {},
   cards = [],
@@ -107,7 +104,8 @@ export function BankTransactionsTable({
   /** The `?category=` filter in effect */
   activeCategory?: string
   /** The page's all / income / expenses switch, at the start of the toolbar */
-  flowFilter?: ReactNode
+  /** All / income / expenses, in the filter button (a bank page; the card tables have no such filter) */
+  flow?: FlowChoice
   showIgnored?: boolean
   hasMore?: boolean
   fetchParams?: string
@@ -144,7 +142,6 @@ export function BankTransactionsTable({
   const [categoryError, setCategoryError] = useState<string | null>(null)
   const [generic, setGeneric] = useState(() => new Set(genericDescriptions))
   // Rows ticked for one category at once; the page remounts the table on a new data set, which clears it
-  const [selected, setSelected] = useState<Set<string>>(new Set())
   const activeMerchant = params.get('merchant')
   const pagePath = accountPath('BANK', accountId)
   const scope = tableScope(accountId, accounts)
@@ -247,60 +244,9 @@ export function BankTransactionsTable({
   const pickingTx = picking ? transactions.find(t => t.id === picking) : undefined
   const transferringTx = transferring ? transactions.find(t => t.id === transferring) : undefined
 
-  const selectableRows = transactions.filter(selectable)
-  const allSelected = selectableRows.length > 0 && selectableRows.every(t => selected.has(t.id))
-
-  function toggleSelected(id: string) {
-    setSelected(prev => {
-      const next = new Set(prev)
-      if (!next.delete(id)) next.add(id)
-      return next
-    })
-  }
-
-  function toggleAll() {
-    setSelected(allSelected ? new Set() : new Set(selectableRows.map(t => t.id)))
-  }
-
-  /**
-   * The ticked rows show the category at once and the selection clears; the save runs
-   * behind. When it fails the rows go back and the selection returns with the error.
-   */
-  async function saveBulkCategory(category: string | null) {
-    const ids = [...selected]
-    const patch = (t: BankTx): BankTx => ({ ...t, category, categoryManual: true })
-    setSelected(new Set())
-    startTransition(async () => {
-      show(idsChange(ids, patch))
-      let res: Response | null = null
-      try {
-        res = await fetch('/api/bank/transactions/bulk-category', {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ids, category }),
-        })
-      } catch {}
-      if (!res?.ok) {
-        const error = await failure(res)
-        startTransition(() => {
-          setCategoryError(error)
-          setSelected(new Set(ids))
-        })
-        return
-      }
-      const change = idsChange((await res.json() as { updatedIds: string[] }).updatedIds, patch)
-      startTransition(() => {
-        setCategoryError(null)
-        setTransactions(prev => prev.map(t => (change.hits(t) ? change.patch(t) : t)))
-      })
-      router.refresh()
-    })
-  }
 
 
   async function toggleIgnored(tx: BankTx) {
-    // An ignored row takes no category, so it leaves the selection
-    if (!tx.ignored) setSelected(prev => (prev.has(tx.id) ? new Set([...prev].filter(id => id !== tx.id)) : prev))
     const ignored = !tx.ignored
     await fetch(`/api/bank/transactions/${tx.id}`, {
       method: 'PATCH',
@@ -343,7 +289,6 @@ export function BankTransactionsTable({
         ? { ...t, transfer: true, transferAccountId: choice.targetAccountId, transferAccount: name ? { displayName: name } : null, ignored: false, category: null, categoryManual: false }
         : { ...t, transfer: false, transferAccountId: null, transferAccount: null }
     }))
-    if (choice.transfer) setSelected(prev => new Set([...prev].filter(id => !ids.has(id))))
     // Every total on the page leaves the transfer out
     router.refresh()
   }
@@ -393,15 +338,10 @@ export function BankTransactionsTable({
     recurringLabel: recurring[tx.id]?.manual ? recurring[tx.id].name : undefined,
   }))
   const txById = new Map(transactions.map(t => [t.id, t]))
-  // The bulk bar eases out when the last tick goes, with the rows it showed
-  const bulk = useExit(selected.size > 0 ? transactions.filter(t => selected.has(t.id)) : null)
 
   return (
     <div className="space-y-3">
-      {/* All / income / expenses: pills on their own row, so the toolbar below is the
-          same on every table (the card tables have no such filter) */}
-      {flowFilter}
-      {/* Toolbar: the active filters at the start, "עמודות" and "הצג מוסתרים" always at the end */}
+      {/* Toolbar: the active filters at the start, the one filter button at the end (as the iPhone app's) */}
       <div className="flex items-center justify-between flex-wrap gap-2">
         <div className="flex items-center gap-3 flex-wrap">
           {(activeMerchant || activeCategory) && (
@@ -426,49 +366,29 @@ export function BankTransactionsTable({
             </div>
           )}
         </div>
-        <div className="ms-auto flex items-center gap-3">
-          {/* Desktop: columns of the table; phones: a line under every row */}
-          <SortMenu value={sort} onChange={setSort} />
-          <ColumnPicker kind="bank" shown={columns} onChange={next => setColumns(next as BankColumn[])} />
-          {/* 44px tall (the padding, taken back by the margin so the toolbar keeps its height), not wider than its text */}
-          <label className="-my-3 flex min-h-11 items-center gap-2 py-3 text-sm text-muted-foreground cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={!!showIgnored}
-              onChange={toggleShowIgnored}
-              className="accent-primary w-3.5 h-3.5"
-            />
-            הצג מוסתרים
-          </label>
+        <div className="ms-auto">
+          <ListFilterMenu
+            flow={flow}
+            showIgnored={!!showIgnored}
+            onToggleShowIgnored={toggleShowIgnored}
+            sort={sort}
+            onSort={setSort}
+            columns={{ kind: 'bank', shown: columns, onChange: next => setColumns(next as BankColumn[]) }}
+          />
         </div>
       </div>
 
       {categoryError && <p role="alert" className="text-sm text-destructive">{categoryError}</p>}
 
-      {bulk.item && (
-        <BankBulkBar
-          rows={bulk.item}
-          expenseCategories={expenseCategories}
-          incomeCategories={incomeCategories}
-          colors={categoryColors}
-          onApply={saveBulkCategory}
-          onClear={() => setSelected(new Set())}
-          leaving={bulk.leaving}
-        />
-      )}
 
       {/* Table; data-swap: it eases in when the page swaps the rows (components/ui/data-swap.tsx) */}
-      <div ref={tableRef} data-swap className="rounded-xl surface overflow-hidden">
+      <div ref={tableRef} data-swap>
         <DayGroupedRows
           rows={phoneRows}
           sort={sort}
-          selected={selected}
-          canSelect={r => selectable(txById.get(r.id)!)}
-          onToggle={toggleSelected}
           onOpen={r => setPicking(r.id)}
           showAccount={scope.several}
           categoryColor={r => (r.category ? (categoryColors[r.category] ?? categoryColorOf(r.category)) : undefined)}
-          selectAll={{ checked: allSelected, indeterminate: selected.size > 0 && !allSelected, disabled: selectableRows.length === 0, onToggle: toggleAll }}
           // One account: its balance after the row, on wide screens
           sideNote={scope.several ? undefined : r => `יתרה ${formatCurrency(txById.get(r.id)!.balance)}`}
           // "עמודות": the picked ones as a line under every row
@@ -658,34 +578,6 @@ function BankCategoryWindow({ tx, generic, categories, colors, onClose, onSave, 
       footer={shown && footer?.(shown)}
       extraAction={!generic && shown ? { label: 'זה תיאור כללי', onClick: category => onMarkGeneric(shown, category) } : undefined}
       onSave={(category, scope, pattern) => (shown ? onSave(shown, category, scope, pattern) : undefined)}
-    />
-  )
-}
-
-/** The shared bulk bar for ticked bank rows: their direction picks expense or income categories */
-function BankBulkBar({ rows, expenseCategories, incomeCategories, colors, onApply, onClear, leaving }: {
-  rows: BankTx[]
-  expenseCategories: Category[]
-  incomeCategories: Category[]
-  colors: Record<string, string>
-  onApply: (category: string | null) => Promise<void>
-  onClear: () => void
-  leaving: boolean
-}) {
-  const directions = new Set(rows.map(directionOf))
-  const income = directions.has('IN')
-  const categories = income ? incomeCategories : expenseCategories
-  return (
-    <BulkCategoryBar
-      count={rows.length}
-      kind={directions.size > 1 ? 'mixed' : income ? 'income' : 'expense'}
-      context={income ? 'תנועות נכנסות בבנק' : 'תנועות יוצאות בבנק'}
-      amount={formatCurrencyWhole(rows.reduce((s, r) => s + (income ? r.credit : r.debit), 0))}
-      categories={categories.map(c => ({ name: c.name, color: colors[c.name] ?? categoryColorOf(c.name) }))}
-      allowNone
-      onApply={onApply}
-      onClear={onClear}
-      leaving={leaving}
     />
   )
 }

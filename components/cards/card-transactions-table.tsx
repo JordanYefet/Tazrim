@@ -3,24 +3,21 @@
 import { startTransition, useRef, useState, type ReactNode } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { formatDate } from '@/lib/utils/date'
-import { formatCurrency, formatCurrencyWhole } from '@/lib/utils/currency'
+import { formatCurrency } from '@/lib/utils/currency'
 import { X, EyeOff, Eye } from 'lucide-react'
 import { UnusualBadge } from '@/components/insights/unusual-badge'
 import type { UnusualFlag } from '@/lib/insights/unusual'
 import { accountPath } from '@/lib/accounts/routes'
 import { MarkRecurringButton } from '@/components/recurring/mark-recurring'
 import type { RowSeries } from '@/lib/insights/recurring-overrides'
-import { ColumnPicker } from '@/components/ui/column-picker'
-import { useExit } from '@/hooks/use-exit'
 import { useRiseIn } from '@/hooks/use-rise-in'
 import { columnsLine, type CardColumn } from '@/lib/tables/columns'
 import { CategoryPicker, CONTAINS_SCOPE, containsScope } from '@/components/categories/category-picker'
 import { suggestKeyword } from '@/lib/insights/keyword-rules'
-import { BulkCategoryBar } from '@/components/categories/bulk-category-bar'
 import { tableScope, type TableAccount } from '@/components/accounts/account-tag'
 import { PhoneRowActions, dayKey } from '@/components/transactions/phone-rows'
 import { DayGroupedRows } from '@/components/transactions/day-grouped-rows'
-import { SortMenu } from '@/components/transactions/sort-menu'
+import { ListFilterMenu } from '@/components/transactions/list-filter-menu'
 import { DEFAULT_ROW_SORT, type RowSort } from '@/lib/tables/row-sort'
 import { useOptimisticRows } from '@/hooks/use-optimistic-rows'
 import { cardChangeHits, idsChange, type CardScope } from '@/lib/tables/category-change'
@@ -109,7 +106,6 @@ export function CardTransactionsTable({
   const [hasMore, setHasMore] = useState(initialHasMore ?? false)
   const [loadingMore, setLoadingMore] = useState(false)
   // Charges ticked for one category at once; the page remounts the table on a new data set, which clears it
-  const [selected, setSelected] = useState<Set<string>>(new Set())
   const [categoryError, setCategoryError] = useState<string | null>(null)
   const activeMerchant = params.get('merchant')
   const pagePath = accountPath('CREDIT_CARD', accountId)
@@ -185,72 +181,8 @@ export function CardTransactionsTable({
     })
   }
 
-  const selectableRows = transactions.filter(t => !t.ignored)
-  const allSelected = selectableRows.length > 0 && selectableRows.every(t => selected.has(t.id))
-
-  function toggleSelected(id: string) {
-    setSelected(prev => {
-      const next = new Set(prev)
-      if (!next.delete(id)) next.add(id)
-      return next
-    })
-  }
-
-  function toggleAll() {
-    setSelected(allSelected ? new Set() : new Set(selectableRows.map(t => t.id)))
-  }
-
-  /**
-   * Every ticked charge gets the category as its own choice (no merchant rule), shown at
-   * once; the selection clears. Each card's charges go through that card, so on /cards one
-   * save per card ticked. A card that fails puts its charges back and ticks them again,
-   * with the error; cards saved before it keep the category.
-   */
-  async function saveBulkCategory(category: string | null) {
-    if (category === null) return
-    const byCard = new Map<string, string[]>()
-    for (const t of transactions) {
-      if (selected.has(t.id)) byCard.set(cardOf(t), [...(byCard.get(cardOf(t)) ?? []), t.id])
-    }
-    const patch = (t: CCTx): CCTx => ({ ...t, categoryOverride: category })
-    setSelected(new Set())
-    startTransition(async () => {
-      show(idsChange([...byCard.values()].flat(), patch))
-      const changed = new Set<string>()
-      const unsaved = new Set<string>()
-      let error: string | null = null
-      for (const [cardId, ids] of byCard) {
-        if (error) {
-          for (const id of ids) unsaved.add(id)
-          continue
-        }
-        let res: Response | null = null
-        try {
-          res = await fetch(`${api(cardId)}/bulk-category`, {
-            method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ ids, category }),
-          })
-        } catch {}
-        if (!res?.ok) {
-          error = await failure(res)
-          for (const id of ids) unsaved.add(id)
-          continue
-        }
-        for (const id of (await res.json() as { updatedIds: string[] }).updatedIds) changed.add(id)
-      }
-      startTransition(() => {
-        setCategoryError(error)
-        if (changed.size) setTransactions(prev => prev.map(t => (changed.has(t.id) ? patch(t) : t)))
-        if (unsaved.size) setSelected(unsaved)
-      })
-      if (changed.size) router.refresh()
-    })
-  }
 
   async function toggleIgnored(tx: CCTx) {
-    // A hidden charge takes no category, so it leaves the selection
-    if (!tx.ignored) setSelected(prev => (prev.has(tx.id) ? new Set([...prev].filter(id => id !== tx.id)) : prev))
     const ignored = !tx.ignored
     await fetch(`${api(cardOf(tx))}/${tx.id}`, {
       method: 'PATCH',
@@ -312,16 +244,10 @@ export function CardTransactionsTable({
     recurringLabel: recurring[tx.id]?.manual ? recurring[tx.id].name : undefined,
   }))
   const txById = new Map(transactions.map(t => [t.id, t]))
-  // The bulk bar eases out when the last tick goes, with the figures it showed
-  const bulk = useExit(
-    selected.size > 0
-      ? { count: selected.size, total: transactions.filter(t => selected.has(t.id)).reduce((sum, t) => sum + t.chargedAmount, 0) }
-      : null
-  )
 
   return (
     <div className="space-y-3">
-      {/* Toolbar: the active filters at the start, "עמודות" and "הצג מוסתרים" always at the end */}
+      {/* Toolbar: the active filters at the start, the one filter button at the end (as the iPhone app's) */}
       <div className="flex items-center justify-between flex-wrap gap-2">
         {hasFilter ? (
           <div className="flex items-center gap-2 text-sm flex-wrap">
@@ -344,50 +270,28 @@ export function CardTransactionsTable({
             )}
           </div>
         ) : <div />}
-        <div className="ms-auto flex items-center gap-3">
-          {/* Desktop: columns of the table; phones: a line under every row */}
-          <SortMenu value={sort} onChange={setSort} />
-          <ColumnPicker kind="card" shown={columns} onChange={next => setColumns(next as CardColumn[])} />
-          {/* 44px tall (the padding, taken back by the margin so the toolbar keeps its height), not wider than its text */}
-          <label className="-my-3 flex min-h-11 items-center gap-2 py-3 text-sm text-muted-foreground cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={!!showIgnored}
-              onChange={toggleShowIgnored}
-              className="accent-primary w-3.5 h-3.5"
-            />
-            הצג מוסתרים
-          </label>
+        <div className="ms-auto">
+          <ListFilterMenu
+            showIgnored={!!showIgnored}
+            onToggleShowIgnored={toggleShowIgnored}
+            sort={sort}
+            onSort={setSort}
+            columns={{ kind: 'card', shown: columns, onChange: next => setColumns(next as CardColumn[]) }}
+          />
         </div>
       </div>
 
       {categoryError && <p role="alert" className="text-sm text-destructive">{categoryError}</p>}
 
-      {bulk.item && (
-        <BulkCategoryBar
-          count={bulk.item.count}
-          kind="expense"
-          context="חיובים בכרטיס"
-          amount={formatCurrencyWhole(bulk.item.total)}
-          categories={categories.map(c => ({ name: c.name, color: categoryColors[c.name] }))}
-          onApply={saveBulkCategory}
-          onClear={() => setSelected(new Set())}
-          leaving={bulk.leaving}
-        />
-      )}
 
       {/* Table; data-swap: it eases in when the page swaps the rows (components/ui/data-swap.tsx) */}
-      <div ref={tableRef} data-swap className="rounded-xl surface overflow-hidden">
+      <div ref={tableRef} data-swap>
         <DayGroupedRows
           rows={phoneRows}
           sort={sort}
-          selected={selected}
-          canSelect={r => !txById.get(r.id)!.ignored}
-          onToggle={toggleSelected}
           onOpen={r => setPicking(r.id)}
           showAccount={scope.several}
           categoryColor={r => (r.category ? (categoryColors[r.category] ?? categoryColorOf(r.category)) : undefined)}
-          selectAll={{ checked: allSelected, indeterminate: selected.size > 0 && !allSelected, disabled: selectableRows.length === 0, onToggle: toggleAll }}
           amountNote={r => {
             const tx = txById.get(r.id)!
             return !tx.ignored && tx.originalCurrency !== '₪' && !columns.includes('originalAmount')

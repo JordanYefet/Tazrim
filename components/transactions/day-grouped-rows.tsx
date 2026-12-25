@@ -29,9 +29,6 @@ import { MoneyText } from '@/components/ui/money-text'
 export function DayGroupedRows({
   rows,
   sort,
-  selected,
-  canSelect,
-  onToggle,
   onOpen,
   showAccount,
   categoryColor,
@@ -40,13 +37,9 @@ export function DayGroupedRows({
   sideNote,
   extra,
   actions,
-  selectAll,
 }: {
   rows: SearchResult[]
   sort: RowSort
-  selected: ReadonlySet<string>
-  canSelect: (row: SearchResult) => boolean
-  onToggle: (id: string) => void
   /** Open the row's window (every row, hidden ones too, so they can be unhidden) */
   onOpen: (row: SearchResult) => void
   /** Name the account in each row (a combined list) */
@@ -63,8 +56,6 @@ export function DayGroupedRows({
   extra?: (row: SearchResult) => string
   /** Wide screens only: buttons at the row's end (they sit above the row's tap area) */
   actions?: (row: SearchResult) => ReactNode
-  /** Wide screens: a header with a tick box for every loaded row */
-  selectAll?: { checked: boolean; indeterminate: boolean; disabled: boolean; onToggle: () => void }
 }) {
   const sorted = useMemo(() => sortRows(rows, sort), [rows, sort])
   const grouped = groupsByDay(sort)
@@ -96,37 +87,19 @@ export function DayGroupedRows({
 
   return (
     <div ref={listRef}>
-      {selectAll && rows.length > 0 && (
-        <div className="hidden items-center gap-2 border-b bg-muted/40 px-4 py-1.5 text-xs text-muted-foreground md:flex">
-          <label className="-m-2 inline-flex cursor-pointer items-center gap-2 p-2">
-            <input
-              type="checkbox"
-              aria-label="בחירת כל התנועות שנטענו"
-              checked={selectAll.checked}
-              ref={el => { if (el) el.indeterminate = selectAll.indeterminate }}
-              disabled={selectAll.disabled}
-              onChange={selectAll.onToggle}
-              className="h-4 w-4 cursor-pointer accent-primary disabled:cursor-default"
-            />
-            בחירת הכל
-          </label>
-        </div>
-      )}
-      {groups.map(g => (
+      {groups.map((g, gi) => (
         <Fragment key={g.day || 'all'}>
+          {/* Each day is its own block, as in the iPhone app: the header above it, the day's rows in one card */}
           {grouped && (
-            <h3 className="day-header border-b border-border/60 bg-muted/40 px-4 py-1.5 text-xs font-medium text-muted-foreground">
+            <h3 className={cn('day-header px-1 pb-1.5 text-xs font-semibold text-muted-foreground', gi > 0 && 'pt-4')}>
               {dayHeader(g.day)}
             </h3>
           )}
-          <ul className="flex flex-col divide-y divide-border/60 border-b border-border/60 last:border-b-0">
+          <ul className="flex flex-col divide-y divide-border/60 overflow-hidden rounded-xl surface">
             {g.rows.map(r => (
               <Row
                 key={`${r.source}:${r.id}`}
                 r={r}
-                selected={selected.has(r.id)}
-                canSelect={canSelect(r)}
-                onToggle={onToggle}
                 onOpen={onOpen}
                 showAccount={showAccount}
                 color={r.category && !r.transfer ? (categoryColor?.(r) ?? categoryColorOf(r.category)) : undefined}
@@ -144,11 +117,8 @@ export function DayGroupedRows({
   )
 }
 
-function Row({ r, selected, canSelect, onToggle, onOpen, showAccount, color, badges, note, side, extraText, actions }: {
+function Row({ r, onOpen, showAccount, color, badges, note, side, extraText, actions }: {
   r: SearchResult
-  selected: boolean
-  canSelect: boolean
-  onToggle: (id: string) => void
   onOpen: (row: SearchResult) => void
   showAccount: boolean
   color?: string
@@ -164,19 +134,7 @@ function Row({ r, selected, canSelect, onToggle, onOpen, showAccount, color, bad
   const label = r.transfer ? r.transferLabel : (r.category ?? 'ללא קטגוריה')
   const metaParts = [label, showAccount ? r.accountName : undefined].filter(Boolean)
   return (
-    <li data-flip-id={`${r.source}:${r.id}`} data-row-id={r.id} className={cn('relative flex items-center gap-1 bg-transparent', selected && 'bg-primary/5')}>
-      <div className="relative z-10 shrink-0">
-        <label className="flex h-11 w-11 cursor-pointer items-center justify-center">
-          <input
-            type="checkbox"
-            aria-label={`בחירת ${r.description}`}
-            checked={selected}
-            disabled={!canSelect}
-            onChange={() => onToggle(r.id)}
-            className="h-4 w-4 cursor-pointer accent-primary disabled:cursor-default disabled:opacity-30"
-          />
-        </label>
-      </div>
+    <li data-flip-id={`${r.source}:${r.id}`} data-row-id={r.id} className="relative flex items-center gap-1 ps-3">
       {/* The row opens in place: a button stretched over it, so links in the badges and the actions stay clickable */}
       <button
         type="button"
