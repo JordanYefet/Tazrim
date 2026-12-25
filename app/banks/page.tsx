@@ -4,7 +4,7 @@ import { columnsCookie, parseColumns } from '@/lib/tables/columns'
 import { bankStats } from '@/components/bank/bank-summary-cards'
 import { NetBalance, StatPanel } from '@/components/dashboard/summary-cards'
 import { IncomeExpenseChart } from '@/components/bank/income-expense-chart'
-import { EmptyState, ManageAccountsLink, PageHeading } from '@/components/accounts/page-parts'
+import { EmptyState, PageHeading } from '@/components/accounts/page-parts'
 import { listAccounts } from '@/lib/db/accounts'
 import { getBankBalanceAt, getBankBalanceBefore, getBankBalancePoints, getBankMonthlySummary, getBankTransactions } from '@/lib/db/bank'
 import { BalanceChart } from '@/components/bank/balance-chart'
@@ -147,11 +147,7 @@ export default async function BanksPage({ searchParams }: { searchParams: Promis
   // On the navy pocket: the balance across the accounts (each one's latest balance by the period's end, idle accounts included)
   const stackBalance = perAccount.reduce((sum, a) => sum + (a.balanceAt ?? 0), 0)
 
-  const heading = (
-    <PageHeading period={{ year: Number(year), month }} title="בנקים">
-      <ManageAccountsLink />
-    </PageHeading>
-  )
+  const heading = <PageHeading period={{ year: Number(year), month }} title="בנקים" />
 
   if (accounts.length === 0 || !table) {
     return (

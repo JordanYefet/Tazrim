@@ -11,14 +11,22 @@ export function avatarMark(tone: FaceTone, needsCode: boolean): AvatarMark {
   return 'none'
 }
 
-export type ProfileRow = 'who' | 'sync' | 'upload' | 'settings' | 'signout'
+export type ProfileRow = 'who' | 'sync' | 'upload' | 'categories' | 'accounts' | 'settings' | 'signout'
 
 /**
  * The card's rows in order: the person's own rows only with someone signed in. "who" opens
  * People and devices, so that has no row of its own; signing out sits alone below the line.
+ * Categories are a row on phones only, as in the iPhone app: the sidebar has them elsewhere.
  * The read-only demo has no sync: nothing can be saved there (an upload works up to its save).
  */
-export function profileRows(signedIn: boolean, readOnly = false): ProfileRow[] {
-  if (readOnly) return ['upload', 'settings']
-  return signedIn ? ['who', 'sync', 'upload', 'settings', 'signout'] : ['sync', 'upload', 'settings']
+export function profileRows({ signedIn, readOnly = false, phone = false }: { signedIn: boolean; readOnly?: boolean; phone?: boolean }): ProfileRow[] {
+  return [
+    ...(signedIn && !readOnly ? (['who'] as const) : []),
+    ...(readOnly ? [] : (['sync'] as const)),
+    'upload',
+    ...(phone ? (['categories'] as const) : []),
+    'accounts',
+    'settings',
+    ...(signedIn && !readOnly ? (['signout'] as const) : []),
+  ]
 }
