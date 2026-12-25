@@ -11,6 +11,7 @@ import { face, needsCodeNow, type Tone } from '@/components/sync/sync-face'
 import { SyncDialog } from '@/components/sync/sync-dialog'
 import { useSync } from '@/components/sync/use-sync'
 import { Avatar, MENU_ITEM, signOut, signedInWith, useMe } from './profile-menu'
+import { ReadOnlyBadge } from './read-only-guard'
 import { usePeriodHref } from './period-context'
 import { usePhoneLayout, usePrivacy } from './privacy'
 import { isInstalledApp } from './pull-to-refresh'
@@ -82,10 +83,11 @@ const GO: Record<Tone, string> = {
  * plain person with the login off. It wears the sync's state (a ring turning while it runs, a
  * badge for a code, done or failed) and opens a small card: sync, uploads, settings, people and
  * devices, signing out. The sync row opens the sync panel (SyncDialog), which holds the work.
+ * In the read-only demo it is the way to Settings, with nothing about the sync.
  */
-export function ProfileButton() {
+export function ProfileButton({ readOnly = false }: { readOnly?: boolean }) {
   const me = useMe()
-  const sync = useSync()
+  const sync = useSync(!readOnly)
   const periodHref = usePeriodHref()
   const [open, setOpen] = useState(false)
   const [syncOpen, setSyncOpen] = useState(false)
@@ -124,7 +126,7 @@ export function ProfileButton() {
   const rowTitle = tone === 'idle' ? 'סנכרון חשבונות' : title
   const needsCode = needsCodeNow(sync.run, sync.queue)
   const mark = avatarMark(tone, needsCode)
-  const rows = profileRows(!!me)
+  const rows = profileRows(!!me, readOnly)
   const has = (r: (typeof rows)[number]) => rows.includes(r)
   const TileIcon = tone === 'attention' ? (needsCode ? MessageSquare : AlertCircle) : tone === 'failed' ? AlertCircle : RefreshCw
   const goLabel = tone === 'attention' ? (needsCode ? 'הזנה' : 'פתיחה') : 'סנכרון'
@@ -147,7 +149,7 @@ export function ProfileButton() {
       <DropdownMenu.Root dir="rtl" modal={false} open={open} onOpenChange={onOpenChange}>
         <DropdownMenu.Trigger
           ref={trigger}
-          aria-label={`${me?.name ?? 'תפריט'}: ${title}, ${sub}${phone && privacy.on ? ', הסכומים מוסתרים' : ''}`}
+          aria-label={`${me?.name ?? 'תפריט'}${has('sync') ? `: ${title}, ${sub}` : ''}${phone && privacy.on ? ', הסכומים מוסתרים' : ''}`}
           className={cn(
             // A fixed 36px box in every state; the ring and badge hang outside it
             'relative flex h-9 w-9 shrink-0 items-center justify-center text-primary transition-shadow duration-quick ease-ui focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
@@ -187,6 +189,11 @@ export function ProfileButton() {
             style={{ transformOrigin: 'calc(100% - 18px) 0' }}
             className="menu-panel z-50 w-[17rem] rounded-2xl surface-overlay p-1.5 text-card-foreground shadow-e3"
           >
+            {readOnly && (
+              <DropdownMenu.Label className="px-2.5 py-2 sm:hidden">
+                <ReadOnlyBadge />
+              </DropdownMenu.Label>
+            )}
             {me && has('who') && (
               <>
                 {/* Who is signed in; opens People and devices (it has no row of its own) */}
@@ -267,7 +274,7 @@ export function ProfileButton() {
             )}
             {has('settings') && (
               <DropdownMenu.Item asChild className={MENU_ITEM}>
-                <Link href="/settings">
+                <Link href="/settings/general">
                   <Settings className="h-4 w-4 text-muted-foreground" aria-hidden />
                   הגדרות
                 </Link>
@@ -285,7 +292,7 @@ export function ProfileButton() {
       </DropdownMenu.Root>
       {/* The sync's state, announced as it changes: the avatar's label only changes quietly. Nothing at rest */}
       <span role="status" className="sr-only">{refreshNote || (tone === 'idle' ? '' : `${title}. ${sub}`)}</span>
-      <SyncDialog open={syncOpen} onOpenChange={setSyncOpen} sync={sync} anchorRect={anchor} />
+      {has('sync') && <SyncDialog open={syncOpen} onOpenChange={setSyncOpen} sync={sync} anchorRect={anchor} />}
     </>
   )
 }

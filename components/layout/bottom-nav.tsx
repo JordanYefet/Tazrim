@@ -11,12 +11,13 @@ import { usePeriodHref } from './period-context'
 import { useTabBubble } from './tab-bubble'
 import { useTabBarShrunk } from '@/hooks/use-tab-bar-shrunk'
 
-// Five pages, home in the middle slot like most phone apps; settings, uploads and the rest live in the profile card
+// Five pages in the iPhone app's order (right to left): home first, then banks, cards, insights and categories;
+// settings, uploads and the rest live in the profile card
 const TABS: { href: string; label: string; title?: string; icon: typeof LayoutDashboard }[] = [
+  { href: '/', label: 'ראשי', icon: House },
   { href: '/banks', label: 'בנקים', icon: Building2 },
   { href: '/cards', label: 'כרטיסים', title: 'כרטיסי אשראי', icon: CreditCard },
-  { href: '/', label: 'ראשי', icon: House },
-  { href: INSIGHTS_DEFAULT, label: 'תובנות', title: 'תובנות: תחזית, קבועים, ניתוח', icon: Lightbulb },
+  { href: INSIGHTS_DEFAULT, label: 'תובנות', title: 'תובנות: קבועים, תחזית, ניתוח', icon: Lightbulb },
   { href: '/categories', label: 'קטגוריות', icon: Tag },
 ]
 

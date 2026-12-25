@@ -61,12 +61,15 @@ export async function getRecurringSeries(
 ): Promise<RecurringOverview> {
   const where = { ignored: false, ...accountWhere(params.accountId) }
   const [bankRows, cardRows, overrides, accounts, manualDefs] = await Promise.all([
+    // (day, id) order, as the iPhone app reads them, so same-day rows of one merchant always land the same way
     prisma.bankTransaction.findMany({
       where: { ...where, ...COUNTED_BANK_ROWS },
+      orderBy: [{ date: 'asc' }, { id: 'asc' }],
       select: { id: true, date: true, description: true, originalDescription: true, debit: true, accountId: true },
     }),
     prisma.creditCardTransaction.findMany({
       where,
+      orderBy: [{ billingDate: 'asc' }, { id: 'asc' }],
       select: {
         id: true,
         transactionDate: true,

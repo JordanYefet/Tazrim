@@ -6,5 +6,9 @@ export const dynamic = 'force-dynamic'
 export const metadata: Metadata = { title: 'מתקדם · הגדרות · תזרים' }
 
 export default function AdvancedTab() {
-  return <AdvancedGroup />
+  return (
+    <div className="settings-arrive space-y-10">
+      <AdvancedGroup />
+    </div>
+  )
 }

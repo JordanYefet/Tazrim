@@ -87,8 +87,11 @@ export function Header({ readOnly = false }: { readOnly?: boolean }) {
         )}
       >
         {/* The start column is as wide as the end one, so the period sits in the middle.
-            It holds the profile avatar (sync status and the profile card, ENG-91); in read-only mode (the demo) it says so instead */}
-        <div className="flex min-w-0 items-center">{readOnly ? <ReadOnlyBadge /> : <ProfileButton />}</div>
+            It holds the profile avatar (sync status and the profile card, ENG-91); in read-only mode (the demo) a badge beside it says so (on phones, in its card) */}
+        <div className="flex min-w-0 items-center gap-2">
+          <ProfileButton readOnly={readOnly} />
+          {readOnly && <ReadOnlyBadge className="max-sm:hidden" />}
+        </div>
         {/* The picker; the way back to this month is inside its panel */}
         <div className="flex items-center">
           <PeriodPicker period={{ year: shown.year, month: shown.month }} today={today} onChange={update} />

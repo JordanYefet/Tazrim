@@ -1,3 +1,4 @@
+import { Suspense } from 'react'
 import { headers } from 'next/headers'
 import { EgressSettings } from '@/components/egress/egress-settings'
 import { AskSettings } from '@/components/settings/ask-settings'
@@ -5,6 +6,7 @@ import { AdminOnly } from '@/components/settings/admin-only'
 import { DangerZone } from '@/components/settings/danger-zone'
 import { DebugSettings } from '@/components/settings/debug-settings'
 import { NetworkSettings } from '@/components/settings/network-settings'
+import { SettingsCardSkeleton } from '@/components/settings/settings-skeleton'
 import { SettingsBlock } from '@/components/settings/settings-block'
 import { SigninSettings } from '@/components/settings/signin-settings'
 import { TopologyMap } from '@/components/settings/topology/topology-map'
@@ -26,7 +28,11 @@ import { loadTopology } from '@/lib/topology/server'
 
 const QUIET = 'surface rounded-2xl p-5 text-sm text-muted-foreground text-pretty'
 
-/** Settings → Advanced: the live map, phones and network, network isolation, sign-in, debug, and the danger zone last */
+/**
+ * Settings → Advanced: the live map, phones and network, network isolation, sign-in, debug, and the danger zone last.
+ * The first three ask the update helper (another container), which can take seconds: each comes in on its own, under
+ * its title, and the rest of the tab doesn't wait for them.
+ */
 export async function AdvancedGroup() {
   const show = new Set(visibleSections('advanced', settingsMode()))
   const auth = isAuthRequired()
@@ -34,10 +40,7 @@ export async function AdvancedGroup() {
   const admin = await viewerIsAdmin()
   const session = auth ? await currentSession() : null
   const egressAllowed = show.has('egress') && mayUseEgress(requestHeaders)
-  const [topology, network, egress, signinView, askView, hasPassword] = await Promise.all([
-    show.has('topology') ? loadTopology(mayUseEgress(requestHeaders)).catch(() => null) : null,
-    show.has('network') ? Promise.all([getInstallView(), getNetworkInfo()]) : null,
-    egressAllowed ? getEgressView().catch(() => null) : null,
+  const [signinView, askView, hasPassword] = await Promise.all([
     show.has('signin') ? getAppSettingsView() : null,
     show.has('ask')
       ? Promise.all([getAppSettingsView(), listConnections()]).then(([v, connections]) => ({ enabled: v.mcp.value, locked: v.mcp.locked, address: `${issuer()}/api/mcp`, connections: admin ? connections : [] }))
@@ -48,31 +51,33 @@ export async function AdvancedGroup() {
 
   return (
     <>
-      {topology && (
+      {show.has('topology') && (
         <div dir="ltr" lang="en" className="text-left">
           <SettingsBlock id="topology" title="Live topology" description="What is running right now, and where traffic is allowed to go. Hover or tap a part for details.">
-            <TopologyMap initial={topology} />
+            <Suspense fallback={<SettingsCardSkeleton rows={6} className="h-[52rem] md:h-[34rem]" />}>
+              <Topology withLog={mayUseEgress(requestHeaders)} />
+            </Suspense>
           </SettingsBlock>
         </div>
       )}
-      {network && (
+      {show.has('network') && (
         <SettingsBlock id="network" title="טלפונים ורשת" description="פתיחה של תזרים מטלפון או מטאבלט ברשת הביתית, חיבור מוצפן, והכתובות של המחשב.">
           <AdminOnly admin={admin}>
-            <NetworkSettings initial={network[0]} network={network[1]} />
+            <Suspense fallback={<SettingsCardSkeleton rows={10} className="h-[132rem] md:h-[121rem]" />}>
+              <Network />
+            </Suspense>
           </AdminOnly>
         </SettingsBlock>
       )}
       {show.has('egress') && (
         <SettingsBlock id="egress" title="בידוד רשת" description="הקונטיינר של תזרים מדבר רק עם הבנקים וחברות האשראי, דרך פרוקסי שמסנן את השאר.">
-          {egress ? (
-            <AdminOnly admin={admin}>
-              <EgressSettings initial={egress} />
-            </AdminOnly>
+          {egressAllowed ? (
+            <Suspense fallback={<SettingsCardSkeleton rows={1} />}>
+              <Egress admin={admin} />
+            </Suspense>
           ) : (
             <p className={QUIET}>
-              {egressAllowed
-                ? 'לא הצלחנו לקרוא את מצב הבידוד. נסו לרענן את הדף.'
-                : `${auth ? 'בידוד הרשת זמין רק למי שמחובר.' : 'בידוד הרשת זמין רק מהמחשב שהאפליקציה רצה עליו.'} אפשר לפתוח את האפליקציה משם, או להפעיל כניסה עם מפתח.`}
+              {`${auth ? 'בידוד הרשת זמין רק למי שמחובר.' : 'בידוד הרשת זמין רק מהמחשב שהאפליקציה רצה עליו.'} אפשר לפתוח את האפליקציה משם, או להפעיל כניסה עם מפתח.`}
             </p>
           )}
         </SettingsBlock>
@@ -117,5 +122,38 @@ export async function AdvancedGroup() {
         </AdminOnly>
       </SettingsBlock>
     </>
+  )
+}
+
+async function Topology({ withLog }: { withLog: boolean }) {
+  const topology = await loadTopology(withLog).catch(() => null)
+  return (
+    <div className="settings-arrive">
+      {topology ? <TopologyMap initial={topology} /> : <p className={QUIET}>The map is not available right now. Refresh the page to try again.</p>}
+    </div>
+  )
+}
+
+async function Network() {
+  const [install, network] = await Promise.all([getInstallView(), getNetworkInfo()])
+  return (
+    <div className="settings-arrive">
+      <NetworkSettings initial={install} network={network} />
+    </div>
+  )
+}
+
+async function Egress({ admin }: { admin: boolean }) {
+  const egress = await getEgressView().catch(() => null)
+  return (
+    <div className="settings-arrive">
+      {egress ? (
+        <AdminOnly admin={admin}>
+          <EgressSettings initial={egress} />
+        </AdminOnly>
+      ) : (
+        <p className={QUIET}>לא הצלחנו לקרוא את מצב הבידוד. נסו לרענן את הדף.</p>
+      )}
+    </div>
   )
 }

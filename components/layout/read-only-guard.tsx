@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { Eye } from 'lucide-react'
+import { cn } from '@/lib/utils/cn'
 import { READ_ONLY_MESSAGE, UPDATING_MESSAGE, isWriteBlocked } from '@/lib/read-only'
 
 /** Thrown in place of a write's response, so the save stops where it is and nothing on screen changes */
@@ -95,15 +96,12 @@ export function ReadOnlyGuard({ readOnly = true }: { readOnly?: boolean } = {}) 
   )
 }
 
-/** "דמו · קריאה בלבד": shown in the header while the mode is on */
-export function ReadOnlyBadge() {
+/** "דמו · קריאה בלבד": in the header while the mode is on. Phones have no room for it: it heads the profile card there */
+export function ReadOnlyBadge({ className }: { className?: string }) {
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary max-[379px]:px-1.5">
+    <span className={cn('inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-primary/30 bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary', className)}>
       <Eye className="h-3.5 w-3.5" aria-hidden />
-      {/* The narrowest phones show the eye only: the header's middle (the period picker) needs the room */}
-      <span className="max-[379px]:sr-only">
-        דמו<span className="max-sm:hidden"> · קריאה בלבד</span>
-      </span>
+      דמו · קריאה בלבד
     </span>
   )
 }

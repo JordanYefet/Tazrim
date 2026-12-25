@@ -12,7 +12,7 @@ import { asJson } from '@/lib/db/summary'
 import { mergeCategoryMonthly } from '@/lib/insights/bank-categories'
 import { rankCategories, type CategoryMonthly } from '@/lib/insights/category-insights'
 import { categorySources, pendingIssuerCategories } from '@/lib/insights/category-sources'
-import { categoryColorMap } from '@/lib/utils/category-colors'
+import { categoryColorMap, categoryColorOf } from '@/lib/utils/category-colors'
 import { withResolvedPeriod } from '@/lib/period-server'
 
 /**
@@ -49,7 +49,7 @@ export default async function CategoriesPage({ searchParams }: { searchParams: P
     return list.map(c => ({
       id: c.id,
       name: c.name,
-      color: colors[c.name] ?? null,
+      color: colors[c.name] ?? categoryColorOf(c.name),
       sources: sources[c.name] ?? [],
     }))
   }

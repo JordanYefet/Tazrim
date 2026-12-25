@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { providerLabel } from '@/lib/accounts/brands'
 import type { IssuerCategory } from '@/lib/db/category-mappings'
 import { CategoryPicker, CategoryPill } from './category-picker'
+import { categoryColorOf } from '@/lib/utils/category-colors'
 
 interface Category { id: string; name: string }
 
@@ -70,7 +71,7 @@ export function IssuerCategories({ initial, categories, colors = {} }: {
             </span>
             <CategoryPill
               name={effective(row)}
-              color={effective(row) ? colors[effective(row)!] : undefined}
+              color={effective(row) ? (colors[effective(row)!] ?? categoryColorOf(effective(row)!)) : undefined}
               onClick={() => setPicking(row)}
             />
           </li>
@@ -85,7 +86,7 @@ export function IssuerCategories({ initial, categories, colors = {} }: {
         title={shown?.sourceCategory ?? ''}
         amount=""
         amountTone="expense"
-        categories={categories.map(c => ({ name: c.name, color: colors[c.name] }))}
+        categories={categories.map(c => ({ name: c.name, color: colors[c.name] ?? categoryColorOf(c.name) }))}
         createKind="EXPENSE"
         current={shown ? effective(shown) : null}
         allowNone

@@ -7,6 +7,7 @@ import { getBankCategoryMonthly } from '@/lib/db/bank-categories'
 import { mergeCategoryMonthly } from '@/lib/insights/bank-categories'
 import { rankCategories } from '@/lib/insights/category-insights'
 import { categoryColorMap } from '@/lib/utils/category-colors'
+import { categoryTiles } from '@/lib/search/category-tiles'
 import { parseSearchParams, toSearchParams } from '@/lib/search/query'
 import { withResolvedPeriod } from '@/lib/period-server'
 import { SearchView } from '@/components/search/search-view'
@@ -41,9 +42,10 @@ export default async function SearchPage({
     bankIds.length ? getBankCategoryMonthly(bankIds, Number(year), 'OUT', { cardPayments: 'exclude' }) : {},
     bankIds.length ? getBankCategoryMonthly(bankIds, Number(year), 'IN') : {},
   ])
+  const spent = mergeCategoryMonthly(cardMonthly, outMonthly)
   const colors = {
     ...categoryColorMap(rankCategories(inMonthly)),
-    ...categoryColorMap(rankCategories(mergeCategoryMonthly(cardMonthly, outMonthly))),
+    ...categoryColorMap(rankCategories(spent)),
   }
 
   return (
@@ -60,6 +62,7 @@ export default async function SearchPage({
         colors,
         generic,
       }}
+      tiles={{ year: Number(year), list: categoryTiles(spent, Number(year)) }}
     />
   )
 }

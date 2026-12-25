@@ -11,6 +11,7 @@ import { formatCurrencyWhole } from '@/lib/utils/currency'
 import { isCardPaymentRow } from '@/lib/insights/bank-categories'
 import { CategoryPill } from '@/components/categories/category-picker'
 import { ResultCategoryWindow, type PickerData } from '@/components/transactions/result-category-window'
+import { rememberSearch } from '@/lib/search/return'
 import { saveResultCategory, type ResultScope } from '@/components/transactions/save-result-category'
 import { useOptimisticRows } from '@/hooks/use-optimistic-rows'
 import { keysChange, resultChangeHits, resultKey as keyOf, type RowChange } from '@/lib/tables/category-change'
@@ -18,9 +19,12 @@ import { BulkCategoryBar } from '@/components/categories/bulk-category-bar'
 import { SearchResultList } from './search-result-list'
 import { MarkRecurringButton } from '@/components/recurring/mark-recurring'
 import { SearchEmptyState, SearchNoResults } from './search-states'
+import { SearchCategoryTiles } from './category-tiles'
+import type { CategoryTile } from '@/lib/search/category-tiles'
 import { useDataSwap } from '@/hooks/use-data-swap'
 import { CardPaymentBadges } from '@/components/bank/card-payment-badge'
 import type { BadgeCard } from '@/lib/accounts/payment-badge'
+import { categoryColorOf } from '@/lib/utils/category-colors'
 
 interface AccountOption {
   id: string
@@ -39,6 +43,8 @@ interface Props {
   cards?: BadgeCard[]
   /** What a result's category window needs */
   picker: PickerData
+  /** Before anything is typed: the selected year's categories by average monthly spending (ENG-171) */
+  tiles?: { year: number; list: CategoryTile[] }
 }
 
 interface FormState {
@@ -85,7 +91,7 @@ const field =
   'h-9 w-full rounded-lg border border-border bg-muted px-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring [color-scheme:light] dark:[color-scheme:dark]'
 
 /** /search: filters (kept in the URL) and the results, with "load more" through /api/search. */
-export function SearchView({ filters, queryString, page, accounts, categories, cards = [], picker }: Props) {
+export function SearchView({ filters, queryString, page, accounts, categories, cards = [], picker, tiles }: Props) {
   const router = useRouter()
   const [form, setForm] = useState<FormState>(() => toForm(filters))
   const [pending, startTransition] = useTransition()
@@ -299,7 +305,7 @@ export function SearchView({ filters, queryString, page, accounts, categories, c
 
       <div ref={resultsRef} className={cn('transition-opacity', pending && 'opacity-60')} aria-busy={pending}>
         {!criteria ? (
-          <SearchEmptyState />
+          tiles?.list.length ? <SearchCategoryTiles tiles={tiles.list} year={tiles.year} /> : <SearchEmptyState />
         ) : page.results.length === 0 ? (
           filters.amountInvalid ? null : <SearchNoResults ignoredHidden={!filters.includeIgnored} />
         ) : (
@@ -552,7 +558,7 @@ function Results({ initial, queryString, terms, picker, cards, uncategorizedOnly
             kind={bulkKind}
             context={bulkContext(mix, bulkKind === 'income')}
             amount={all ? undefined : formatCurrencyWhole(chosen.reduce((sum, r) => sum + Math.abs(r.amount), 0))}
-            categories={(bulkKind === 'income' ? picker.income : picker.expense).map(name => ({ name, color: picker.colors[name] }))}
+            categories={(bulkKind === 'income' ? picker.income : picker.expense).map(name => ({ name, color: picker.colors[name] ?? categoryColorOf(name) }))}
             allowNone={!mix.card}
             onApply={saveBulk}
             onClear={clearSelection}
@@ -562,6 +568,8 @@ function Results({ initial, queryString, terms, picker, cards, uncategorizedOnly
       <SearchResultList
         results={results}
         terms={terms}
+        // Opening a result keeps this search for the way back (lib/search/return.ts)
+        onNavigate={() => rememberSearch(queryString)}
         categoryInActions
         leading={
           selecting
@@ -595,7 +603,7 @@ function Results({ initial, queryString, terms, picker, cards, uncategorizedOnly
             {!r.ignored && !r.transfer && !isCardPayment(r) && (
               <CategoryPill
                 name={known(r.category)}
-                color={known(r.category) ? picker.colors[r.category!] : undefined}
+                color={known(r.category) ? (picker.colors[r.category!] ?? categoryColorOf(r.category!)) : undefined}
                 sourceName={known(r.category) ? undefined : r.category}
                 onClick={() => setPicking(r)}
                 className="w-28 sm:w-40"

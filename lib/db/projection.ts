@@ -82,10 +82,13 @@ export async function loadProjectionInput(params: { accountId?: string; today?: 
   const [bankRows, cardRows, balanceRows, overview] = await Promise.all([
     prisma.bankTransaction.findMany({
       where: { accountId: { in: scope }, ...COUNTED_BANK_ROWS, date: { gte: windowStart } },
+      // (day, id) order, as the iPhone app reads them
+      orderBy: [{ date: 'asc' }, { id: 'asc' }],
       select: { id: true, date: true, debit: true, credit: true, category: true, description: true, originalDescription: true },
     }),
     prisma.creditCardTransaction.findMany({
       where: { accountId: { in: cardIds }, ignored: false, billingDate: { gte: windowStart } },
+      orderBy: [{ billingDate: 'asc' }, { id: 'asc' }],
       select: { id: true, billingDate: true, chargedAmount: true, category: true, categoryOverride: true },
     }),
     prisma.bankTransaction.findMany({

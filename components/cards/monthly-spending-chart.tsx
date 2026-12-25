@@ -25,6 +25,8 @@ export interface SpendingSeries {
   color: string
   /** month (1-12) -> charged */
   data: Record<string, number>
+  /** The period's total, next to the name in the legend (several series) */
+  total?: number
 }
 
 interface Props {
@@ -102,7 +104,8 @@ function MonthlySpendingChartInner({
       <ChartHeader
         title={title}
         subtitle={subtitle}
-        legend={series.length > 1 ? series.map(s => ({ label: s.label, color: s.color })) : undefined}
+        legend={series.length > 1 ? series.map(s => ({ label: s.label, color: s.color, total: s.total })) : undefined}
+        oneLine
       />
       {/* Fills the card: as tall as a taller neighbour in its row (a long category legend), never shorter than this */}
       <ChartFigure
