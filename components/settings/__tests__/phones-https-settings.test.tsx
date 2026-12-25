@@ -75,6 +75,15 @@ describe('HttpsSettings', () => {
     expect(html.match(/הצגת שלבים ידניים/g)).toHaveLength(1)
     expect(html).toContain('COMPOSE_PROFILES=updater,https,dns')
     expect(html).toContain('TAZRIM_DNS_BIND=0.0.0.0')
+    // Turning it on: nothing to remove
+    expect(html).not.toContain('docker compose rm')
+  })
+
+  it('without the helper, turning it off: the lines, and the command that removes Caddy and AdGuard', () => {
+    const html = renderToStaticMarkup(<HttpsSettings initial={view({ COMPOSE_PROFILES: 'updater,https,dns' }, { helper: 'none' })} network={net()} />)
+    expect(html).toMatch(/COMPOSE_PROFILES=updater\n/)
+    expect(html).toContain('docker compose rm --stop --force caddy adguard')
+    expect(html).not.toMatch(/docker compose rm[^<]* -v/)
   })
 })
 

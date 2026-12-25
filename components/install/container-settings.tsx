@@ -25,6 +25,18 @@ import { CopyLine, Disclosure } from '@/components/install/guide'
 /** The command that applies .env by hand, in the Tazrim folder */
 export const MANUAL_APPLY_COMMAND = 'docker compose up -d'
 
+/** The service each optional profile runs (docker-compose.yml) */
+export const PROFILE_SERVICE: Record<Exclude<Profile, 'updater'>, string> = { https: 'caddy', dns: 'adguard' }
+
+/**
+ * `up -d` leaves a service running after its profile was turned off (so does --remove-orphans).
+ * The helper removes it itself (COMPOSE_SCRIPT in updater/config.mjs); by hand it takes this. No -v,
+ * so the volumes stay, Caddy's certificate authority among them.
+ */
+export function manualStopCommand(profiles: Exclude<Profile, 'updater'>[]): string {
+  return `docker compose rm --stop --force ${profiles.map(p => PROFILE_SERVICE[p]).join(' ')}`
+}
+
 const POLL_MS = 1500
 const GIVE_UP_MS = 4 * 60 * 1000
 /** A finished change is still worth a line on the page for this long (e.g. after moving to the new port) */
@@ -235,7 +247,18 @@ export function ContainerApplyStatus({ settings, className, only }: { settings: 
 }
 
 /** The manual way: the .env lines, then the command, in the Tazrim folder. Behind "הצגת שלבים ידניים". */
-export function ManualEnvSteps({ lines, installDir, className }: { lines: string[]; installDir?: string | null; className?: string }) {
+export function ManualEnvSteps({
+  lines,
+  turnedOff = [],
+  installDir,
+  className,
+}: {
+  lines: string[]
+  /** Profiles these lines turn off: their services need a command of their own */
+  turnedOff?: Exclude<Profile, 'updater'>[]
+  installDir?: string | null
+  className?: string
+}) {
   return (
     <Disclosure label="הצגת שלבים ידניים" className={className}>
       <div className="mt-1 space-y-2 rounded-xl bg-muted/60 p-3">
@@ -251,6 +274,12 @@ export function ManualEnvSteps({ lines, installDir, className }: { lines: string
         <CopyLine text={lines.join('\n')} className="bg-background" />
         <p className="text-sm text-muted-foreground">ואז, באותה תיקייה:</p>
         <CopyLine text={MANUAL_APPLY_COMMAND} className="bg-background" />
+        {turnedOff.length > 0 && (
+          <>
+            <p className="text-sm text-muted-foreground">ומסירים את מה שכובה, כי הוא ממשיך לרוץ. הנתונים והאישור נשמרים:</p>
+            <CopyLine text={manualStopCommand(turnedOff)} className="bg-background" />
+          </>
+        )}
       </div>
     </Disclosure>
   )
@@ -429,7 +458,9 @@ export function ContainerProfileSwitch({
           onClick={() => void settings.apply({ COMPOSE_PROFILES: next })}
         />
       </div>
-      {!settings.canApply && <ManualEnvSteps lines={[`COMPOSE_PROFILES=${next}`]} installDir={settings.view.installDir} />}
+      {!settings.canApply && (
+        <ManualEnvSteps lines={[`COMPOSE_PROFILES=${next}`]} turnedOff={on ? [profile] : []} installDir={settings.view.installDir} />
+      )}
     </div>
   )
 }

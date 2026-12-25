@@ -287,6 +287,7 @@ export function HttpsSection({
       {!settings.canApply && (
         <ManualEnvSteps
           lines={inSetup ? [`COMPOSE_PROFILES=${nextProfiles}`] : [`COMPOSE_PROFILES=${nextProfiles}`, `TAZRIM_DNS_BIND=${lanDns ? '127.0.0.1' : '0.0.0.0'}`]}
+          turnedOff={on ? ['https', 'dns'] : []}
           installDir={settings.view.installDir}
         />
       )}

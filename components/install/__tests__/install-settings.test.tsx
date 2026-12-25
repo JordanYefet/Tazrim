@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import type { InstallView } from '@/lib/install/types'
 import { InstallSettings } from '../install-settings'
-import { ManualEnvSteps } from '../container-settings'
+import fs from 'node:fs'
+import { ManualEnvSteps, PROFILE_SERVICE } from '../container-settings'
 
 // Made-up values only.
 const view = (extra: Partial<InstallView> = {}): InstallView => ({
@@ -45,5 +46,13 @@ describe('ManualEnvSteps', () => {
     const html = renderToStaticMarkup(<ManualEnvSteps lines={['TAZRIM_PORT=3005']} />)
     expect(html).toContain('aria-expanded="false"')
     expect(html).toMatch(/<div inert="" aria-hidden="true">.*TAZRIM_PORT=3005/)
+    expect(html).not.toContain('docker compose rm')
+  })
+
+  it('a profile turned off: the command names its service, as in docker-compose.yml', () => {
+    const html = renderToStaticMarkup(<ManualEnvSteps lines={['COMPOSE_PROFILES=https']} turnedOff={['dns']} />)
+    expect(html).toContain('docker compose rm --stop --force adguard')
+    const compose = fs.readFileSync('docker-compose.yml', 'utf8')
+    for (const [profile, service] of Object.entries(PROFILE_SERVICE)) expect(compose).toContain(`\n  ${service}:\n    profiles: [${profile}]\n`)
   })
 })
