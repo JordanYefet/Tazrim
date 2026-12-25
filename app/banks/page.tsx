@@ -193,7 +193,7 @@ export default async function BanksPage({ searchParams }: { searchParams: Promis
       {/* The balance on the navy pocket, and at its foot the period's net */}
       <CardStackTotal value={stackBalance} net={{ value: totals.net, label: month ? `נטו ב${monthName(month)}` : `נטו ב־${year}` }} />
 
-      {/* Beside the wallet, as tall as it: each account's figures (as the card list on /cards),
+      {/* Beside the wallet (as tall as the whole stack while it is out; .wallet-shell__beside--fit): each account's figures (as the card list on /cards),
           then the four period figures in a compact card filling the rest */}
       {/* Phones: the transactions, or (מגמות) these figures and the charts */}
       <WalletViews enabled={hasData}>

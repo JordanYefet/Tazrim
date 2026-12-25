@@ -80,14 +80,14 @@ describe('placements', () => {
 })
 
 describe('walletVars', () => {
-  it('gives the stack-tall box and the desktop (centred) open offset', () => {
-    expect(walletVars(3)).toEqual({ '--wallet-box-h': boxHeight({ kind: 'stack' }, 3), '--wallet-open-y-lg': openOffset(3) })
-    expect(walletVars(0)).toEqual({ '--wallet-box-h': '63.0841cqw', '--wallet-open-y-lg': '0px' })
+  it("gives the open stack's box height", () => {
+    expect(walletVars(3)).toEqual({ '--wallet-box-h': boxHeight({ kind: 'stack' }, 3) })
+    expect(walletVars(0)).toEqual({ '--wallet-box-h': '63.0841cqw' })
   })
 })
 
 describe('boxHeight and pocketTop', () => {
-  it('is the strips plus the pocket, open or stacked, so the page around the wallet never moves', () => {
+  it("is the strips plus the pocket (the open stack; CSS makes an open card's box one card tall)", () => {
     expect(boxHeight({ kind: 'stack' }, 3)).toBe('calc(2 * max(50px, 13.7cqw) + max(44px, 12cqw) + 61cqw)')
     expect(boxHeight({ kind: 'open', id: 'card_a' }, 3)).toBe(boxHeight({ kind: 'stack' }, 3))
     // Only archived cards: no stack, one card's height

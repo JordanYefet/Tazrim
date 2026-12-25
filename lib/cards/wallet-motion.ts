@@ -129,22 +129,18 @@ function pocketTopExpr(stackCount: number): string {
 }
 
 /**
- * Where the open card sits, as a CSS length set per screen (app/globals.css):
- * - phones (below lg, OPEN_AT_TOP_QUERY): at the top of the box, which shrinks
- *   to the card (`.wallet[data-mode='open'] .wallet__box`), and the page under
- *   the wallet slides up with it (components/cards/card-wallet.tsx), so an open
- *   card has no empty band above and below it;
- * - desktop: openOffset, centred in a box that keeps the stack's height, so the
- *   figures beside the wallet never move.
- * The wallet sets `--wallet-open-y-lg` and `--wallet-box-h` (walletVars).
+ * Where the open card sits, as a CSS length: at the top of the box, which shrinks
+ * to the card (`.wallet[data-mode='open'] .wallet__box`), and the page under the
+ * wallet slides up with it (components/cards/card-wallet.tsx), so an open card has
+ * no empty band above and below it. Since ENG-179 this holds on every screen (a
+ * desktop used to keep the stack's height and centre the card, so the row beside
+ * the wallet was always the stack's height). The wallet sets `--wallet-box-h` (walletVars).
  */
 export const OPEN_Y = 'var(--wallet-open-y)'
-/** Screens where the open card goes to the top and the box shrinks to it (below Tailwind's lg) */
-export const OPEN_AT_TOP_QUERY = '(max-width: 1023.98px)'
 
 /** The wallet's CSS variables for this many cards in the stack (see OPEN_Y). */
-export function walletVars(stackCount: number): Record<'--wallet-box-h' | '--wallet-open-y-lg', string> {
-  return { '--wallet-box-h': boxHeight({ kind: 'stack' }, stackCount), '--wallet-open-y-lg': openOffset(stackCount) }
+export function walletVars(stackCount: number): Record<'--wallet-box-h', string> {
+  return { '--wallet-box-h': boxHeight({ kind: 'stack' }, stackCount) }
 }
 
 /**
@@ -171,9 +167,8 @@ export function pocketTop(stackCount: number): string {
 }
 
 /**
- * Height of the wallet box (CSS): the cards down to the pocket's bottom. On a
- * desktop in BOTH modes, so the figures beside the wallet never move when a
- * card opens or closes; on a phone an open card's box is the card's height
+ * Height of the open stack's box (CSS): the cards down to the pocket's bottom.
+ * An open card's box, and a closed stack's (CLOSED_BOX_H), is one card tall
  * (CSS, see OPEN_Y). The stack is always the taller (its front peek plus the
  * pocket exceed one card). Without a stack (only archived cards): one card.
  */
@@ -255,7 +250,7 @@ export function predictCardPlacement(
   cardId: string,
   stackOrder: string[],
   box: { x: number; y: number; width: number },
-  /** The open card at the top of the box (phones, OPEN_AT_TOP_QUERY) */
+  /** The open card at the top of the box (the wallet does this on every screen, see OPEN_Y) */
   openAtTop = false
 ): { rect: { x: number; y: number; width: number; height: number }; scaleX: number; scaleY: number } | null {
   const w = box.width

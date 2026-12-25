@@ -30,7 +30,6 @@ import { overlaps, type UnderFace } from '@/lib/glass/under'
 import { formatNet } from '@/lib/utils/currency'
 import {
   MORE_ID,
-  OPEN_AT_TOP_QUERY,
   closedPlacements,
   closedPocketTransform,
   POCKET_HEIGHT_CQW,
@@ -253,6 +252,9 @@ function swapCard(el: HTMLElement, to: CardPlacement, role: 'in' | 'out'): Anima
 
 const SHIFT_ID = 'wallet-shift'
 
+/** Below lg the shell is one column: the switch, the figures and the rest are all under the wallet */
+const PHONE_QUERY = '(max-width: 1023.98px)'
+const BELOW = '.wallet-shell__switch, .wallet-shell__beside, .wallet-shell__rest'
 const SLIDE_ID = 'wallet-slide'
 /**
  * Phones: the box changed height with the mode (an open card's box is the card's
@@ -265,8 +267,36 @@ function slideBelow(box: HTMLElement, by: number) {
   if (prefersReducedMotion()) return
   const shell = box.closest('.wallet-shell')
   if (!shell) return
-  for (const el of shell.querySelectorAll<HTMLElement>('.wallet-shell__switch, .wallet-shell__beside, .wallet-shell__rest')) {
+  for (const el of shell.querySelectorAll<HTMLElement>(BELOW)) {
     // From where it is on screen now (a slide still running carries on from there)
+    const from = translateYOf(getComputedStyle(el).translate) + by
+    el.getAnimations().find(a => a.id === SLIDE_ID)?.cancel()
+    if (Math.abs(from) < 0.5) continue
+    el.animate(carryFrames(from, 0), { id: SLIDE_ID, duration: SPRING.duration, fill: 'backwards' })
+  }
+}
+/** Each part's top on the page at the last render, without any slide that was running (recordBelow) */
+const belowTops = new WeakMap<HTMLElement, number>()
+const layoutTop = (el: HTMLElement) => el.getBoundingClientRect().top + window.scrollY - translateYOf(getComputedStyle(el).translate)
+/** Notes where each part under (and beside) the wallet sits, for slideBelowFrom at the next change */
+function recordBelow(box: HTMLElement) {
+  const shell = box.closest('.wallet-shell')
+  if (!shell) return
+  for (const el of shell.querySelectorAll<HTMLElement>(BELOW)) belowTops.set(el, layoutTop(el))
+}
+/**
+ * The wallet opened or closed on the same page: each part under it starts where it was (recordBelow) and slides
+ * to its new place on the cards' spring. A part that stayed (a desktop's figures, in the wallet's row) doesn't move.
+ */
+function slideBelowFrom(box: HTMLElement) {
+  if (prefersReducedMotion()) return
+  const shell = box.closest('.wallet-shell')
+  if (!shell) return
+  for (const el of shell.querySelectorAll<HTMLElement>(BELOW)) {
+    const was = belowTops.get(el)
+    if (was === undefined) continue
+    const by = was - layoutTop(el)
+    if (Math.abs(by) < 0.5) continue
     const from = translateYOf(getComputedStyle(el).translate) + by
     el.getAnimations().find(a => a.id === SLIDE_ID)?.cancel()
     if (Math.abs(from) < 0.5) continue
@@ -452,9 +482,9 @@ export function CardWallet({
     <div className="wallet-shell mx-auto max-w-7xl" data-pending={pending || undefined} aria-busy={pending || undefined}>
       {children}
       <div className="wallet-shell__wallet">
-        {/* The box's height is CSS (lib/cards/wallet-motion.ts, OPEN_Y): the stack's on
-            a desktop in both modes; on a phone it follows the cards on tap and the page
-            under it slides with them (slideBelow) */}
+        {/* The box's height is CSS (lib/cards/wallet-motion.ts, OPEN_Y): it follows the
+            cards (one card tall when open or closed, the stack's when the stack is open)
+            and the page under it slides with them (slideBelow, slideBelowFrom) */}
         <Wallet
           kind={kind}
           cards={cards}
@@ -514,8 +544,9 @@ function Wallet({
   const [moreOpen, setMoreOpen] = useState(false)
   const info = useMemo(() => cards.map(c => ({ id: c.id, archived: c.archived })), [cards])
   const place = useMemo(() => placements(mode, info, stackOrder), [mode, info, stackOrder])
-  // Phones (ENG-178, as the iPhone app): the stack rests closed, every card inside the pocket and only the front
-  // card's face in the notch; it arrives spread and tucks in, a tap opens it, a tap on the pocket closes it again
+  // As the iPhone app (ENG-178; desktop too since ENG-179): the stack rests closed, every card inside the pocket and
+  // only the front card's face in the notch; it arrives spread and tucks in, a tap opens it, a tap on the pocket
+  // closes it again
   const [closed, setClosed] = useState(false)
   const isClosed = mode.kind === 'stack' && closed
   const closedPlace = useMemo(() => closedPlacements(place, stackOrder), [place, stackOrder])
@@ -556,8 +587,8 @@ function Wallet({
     const r = b.getBoundingClientRect()
     return { x: r.left + window.scrollX, y: learnedBoxTop.get(boxKey(m.kind, r.width)) ?? r.top + window.scrollY, width: r.width }
   }
-  // Phones put the open card at the top of the box (OPEN_Y)
-  const openAtTop = () => window.matchMedia(OPEN_AT_TOP_QUERY).matches
+  // The open card sits at the top of the box (OPEN_Y), on every screen
+  const openAtTop = () => true
   // Where a card's glass will be in a mode, with the cards behind it there (ENG-81): in the
   // stack, the cards before it in stackOrder that reach under it; open, none (they are hidden)
   const glassPlacement = (m: WalletMode, id: string, box: { x: number; y: number; width: number }): Placement | null => {
@@ -586,9 +617,10 @@ function Wallet({
     // The pocket's total belongs to the stack on screen: drop it when the stack closes
     if (mode.kind !== 'stack') setStackTotal(null)
     setSettledId(null)
-    // Phones: the box took the new mode's height; the page under it slides with the cards
+    // Phones: the box took the new mode's height; the page under it slides with the cards (a desktop's new
+    // page beside and under the wallet arrives with its own entrance)
     const shrinking = boxRef.current
-    if (shrinking && lastBoxHeight.current !== null) {
+    if (shrinking && lastBoxHeight.current !== null && window.matchMedia(PHONE_QUERY).matches) {
       const by = lastBoxHeight.current - shrinking.offsetHeight
       if (Math.abs(by) >= 0.5) slideBelow(shrinking, by)
     }
@@ -640,36 +672,27 @@ function Wallet({
     }
   }, [mode, place, stackOrder, cards, heightMode.kind])
 
-  // Phones: the stack tucks into the pocket once it has arrived (spread, as the cards land), and opens again
-  // whenever it is left; a desktop (or a phone turned wide) keeps the stack open
+  // The stack tucks into the pocket once it has arrived (spread, as the cards land), and opens again whenever
+  // it is left
   useEffect(() => {
     if (mode.kind !== 'stack') {
       setClosed(false)
       return
     }
-    const phone = window.matchMedia(OPEN_AT_TOP_QUERY)
-    if (!phone.matches) return
     const t = window.setTimeout(() => setClosed(true), prefersReducedMotion() ? 0 : 550)
-    const onChange = () => { if (!phone.matches) setClosed(false) }
-    phone.addEventListener('change', onChange)
-    return () => {
-      window.clearTimeout(t)
-      phone.removeEventListener('change', onChange)
-    }
+    return () => window.clearTimeout(t)
   }, [mode.kind])
 
   // Closed ⇄ open: the cards and the pocket move together; the box takes the new height and the page under it
-  // slides with the cards (slideBelow)
+  // slides with the cards from where each part was (slideBelowFrom; on a desktop the figures beside the wallet
+  // stay in their row and only grow or shrink with it)
   const lastClosed = useRef(isClosed)
   useLayoutEffect(() => {
     if (lastClosed.current === isClosed) return
     lastClosed.current = isClosed
     if (mode.kind !== 'stack') return
     const box = boxRef.current
-    if (box && lastBoxHeight.current !== null) {
-      const by = lastBoxHeight.current - box.offsetHeight
-      if (Math.abs(by) >= 0.5) slideBelow(box, by)
-    }
+    if (box) slideBelowFrom(box)
     const to = isClosed ? closedPlace : place
     if (pocketRef.current) moveCard(pocketRef.current, isClosed ? closedPocket() : pocketPlace(mode), {})
     // Closing, the front card goes in first; opening, it comes out first and the others follow
@@ -688,6 +711,7 @@ function Wallet({
     const box = boxRef.current
     if (!box) return
     lastBoxHeight.current = box.offsetHeight
+    recordBelow(box)
     const top = box.getBoundingClientRect().top + window.scrollY
     const prevTop = lastTop.current
     lastTop.current = top
@@ -845,9 +869,9 @@ function Wallet({
               pointerEvents: mode.kind === 'stack' ? undefined : 'none',
             }}
             aria-hidden={mode.kind !== 'stack' || undefined}
-            // Phones: the pocket opens and closes the wallet (ENG-178)
+            // The pocket opens and closes the wallet (ENG-178, ENG-179)
             onClick={() => {
-              if (mode.kind === 'stack' && window.matchMedia(OPEN_AT_TOP_QUERY).matches) setClosed(c => !c)
+              if (mode.kind === 'stack') setClosed(c => !c)
             }}
           >
             {/* The shadow and the notch's mask stay behind the text, not around it (globals.css) */}

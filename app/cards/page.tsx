@@ -172,9 +172,9 @@ export default async function CardsPage({ searchParams }: { searchParams: Promis
       {/* The total across the cards goes on the wallet's leather pocket (the count lives there too) */}
       <CardStackTotal value={total} />
 
-      {/* Beside the stack, exactly as tall as it (never taller, so the page below keeps
-          its place when a card opens): each card's figures, then the monthly
-          average filling the rest. No monthly bars in them here: under the card list there
+      {/* Beside the wallet (as tall as the whole stack while it is out, their own height
+          beside the closed wallet; globals.css, .wallet-shell__beside--fit): each card's
+          figures, then the monthly average filling the rest. No monthly bars in them here: under the card list there
           is no room for them (a card's page, with the whole half, has them) */}
       {/* Phones: the transactions, or (מגמות) these figures and the charts */}
       <WalletViews enabled={hasData}>

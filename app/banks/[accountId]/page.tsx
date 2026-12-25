@@ -213,7 +213,7 @@ export default async function BankAccountPage({
       />
       </div>
 
-      {/* Beside the open account, as tall as it: the net balance over the four period figures in one card */}
+      {/* Beside the open account: the net balance over the four period figures in one card */}
       {/* Phones: the transactions, or (מגמות) these figures and the charts */}
       <WalletViews enabled={hasData}>
       <div className={cn('wallet-shell__beside flex flex-col gap-3', hasData && 'wallet-shell__beside--fit')}>
