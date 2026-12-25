@@ -1,12 +1,9 @@
 import { cookies } from 'next/headers'
-import { ScrollHintList } from '@/components/ui/scroll-hint-list'
 import { Building2, FileSpreadsheet, Upload } from 'lucide-react'
 import { columnsCookie, parseColumns } from '@/lib/tables/columns'
-import { cn } from '@/lib/utils/cn'
 import { bankStats } from '@/components/bank/bank-summary-cards'
-import { StatPanel } from '@/components/dashboard/summary-cards'
+import { NetBalance, StatPanel } from '@/components/dashboard/summary-cards'
 import { IncomeExpenseChart } from '@/components/bank/income-expense-chart'
-import { BankSummaryRow } from '@/components/accounts/account-cards'
 import { EmptyState, ManageAccountsLink, PageHeading } from '@/components/accounts/page-parts'
 import { listAccounts } from '@/lib/db/accounts'
 import { getBankBalanceAt, getBankBalanceBefore, getBankBalancePoints, getBankMonthlySummary, getBankTransactions } from '@/lib/db/bank'
@@ -28,7 +25,7 @@ import { categoryColorMap } from '@/lib/utils/category-colors'
 import { combinedBalance } from '@/lib/insights/combined-balance'
 import { BANK_COLORS } from '@/lib/nav/state'
 import { seriesColor } from '@/lib/accounts/colors'
-import { accountHref, accountPath } from '@/lib/accounts/routes'
+import { accountPath } from '@/lib/accounts/routes'
 import { bankCategoryAnalysisHref } from '@/lib/accounts/category-links'
 import { CardStackTotal } from '@/components/cards/card-wallet'
 import { WalletViews } from '@/components/cards/wallet-views'
@@ -193,31 +190,20 @@ export default async function BanksPage({ searchParams }: { searchParams: Promis
       {/* The balance on the navy pocket, and at its foot the period's net */}
       <CardStackTotal value={stackBalance} net={{ value: totals.net, label: month ? `נטו ב${monthName(month)}` : `נטו ב־${year}` }} />
 
-      {/* Beside the wallet (as tall as the whole stack while it is out; .wallet-shell__beside--fit): each account's figures (as the card list on /cards),
-          then the four period figures in a compact card filling the rest */}
       {/* Phones: the transactions, or (מגמות) these figures and the charts */}
       <WalletViews enabled={hasData}>
-      <div className={cn('wallet-shell__beside flex flex-col gap-3', hasData && 'wallet-shell__beside--fit')}>
-        {/* Beside a wallet of fixed height: past a few accounts the list scrolls in its own card,
-          and the figures under it keep their size (they never shrink under the list) */}
-      <ScrollHintList className="min-h-0 shrink divide-y overflow-y-auto overscroll-contain rounded-xl surface">
-          {perAccount.map(({ account, latest, color, totals: t }) => (
-            <BankSummaryRow
-              key={account.id}
-              href={accountHref('BANK', account.id, period)}
-              name={account.displayName}
-              provider={account.provider}
-              color={color}
-              colorChoice={account.color}
-              expense={t.expense}
-              balance={latest?.balance}
-            />
-          ))}
-        </ScrollHintList>
+      {/* The same as beside an open account (app/banks/[accountId]/page.tsx): the net over the four
+          period figures, so nothing below changes place between the two pages */}
+      <div className="wallet-shell__beside flex flex-col gap-2">
+        {/* Phones have the net on the pocket, so the card is desktop's */}
+        {hasData && (
+          <div className="hidden lg:contents">
+            <NetBalance compact bankIncome={totals.income} bankExpense={totals.expense} format="currency" />
+          </div>
+        )}
         {hasData ? (
           <StatPanel
-            compact
-            className="shrink-0 grow"
+            className="min-h-0 flex-1"
             stats={bankStats({
               income: totals.income,
               expense: totals.expense,
@@ -242,16 +228,15 @@ export default async function BanksPage({ searchParams }: { searchParams: Promis
         {/* The same pair as on an account's page: income vs. expenses, and the balance
             (every account's together) with the category analysis link */}
         {hasData && (
-          <div data-view="trends" className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
+          <div data-view="trends" className="wallet-charts grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
             <IncomeExpenseChart
               data={chartData}
               selectedMonth={month}
               flow={flow}
-              subtitle={several ? 'כל חשבונות הבנק יחד · לחיצה על חודש מסננת' : undefined}
             />
             <BalanceChart
               data={combinedBalance(perAccount.map(a => a.balancePoints), perAccount.map(a => a.balanceBefore))}
-              subtitle={several ? 'כל החשבונות יחד · כל התנועות בתקופה' : undefined}
+              subtitle={several ? 'כל החשבונות יחד' : undefined}
               analysisHref={bankCategoryAnalysisHref(undefined, period)}
             />
           </div>

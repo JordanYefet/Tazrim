@@ -301,7 +301,7 @@ export function NetBalance({
       aria-label="מאזן נטו"
       className={cn(
         'flex flex-col justify-between rounded-xl surface-hero p-4',
-        compact ? 'gap-3 py-3 sm:px-5' : 'gap-6 sm:p-6'
+        compact ? 'gap-2 py-2.5 sm:px-5' : 'gap-6 sm:p-6'
       )}
     >
       <div>

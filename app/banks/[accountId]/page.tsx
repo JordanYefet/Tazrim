@@ -1,7 +1,6 @@
 import { notFound } from 'next/navigation'
 import { cookies } from 'next/headers'
 import { columnsCookie, parseColumns } from '@/lib/tables/columns'
-import { cn } from '@/lib/utils/cn'
 import { FileSpreadsheet, Upload } from 'lucide-react'
 import { bankStats } from '@/components/bank/bank-summary-cards'
 import { NetBalance, StatPanel } from '@/components/dashboard/summary-cards'
@@ -216,7 +215,7 @@ export default async function BankAccountPage({
       {/* Beside the open account: the net balance over the four period figures in one card */}
       {/* Phones: the transactions, or (מגמות) these figures and the charts */}
       <WalletViews enabled={hasData}>
-      <div className={cn('wallet-shell__beside flex flex-col gap-3', hasData && 'wallet-shell__beside--fit')}>
+      <div className="wallet-shell__beside flex flex-col gap-2">
         {/* Phones have the net on the open bank's face, so the card is desktop's */}
         {hasData && (
           <div className="hidden lg:contents">
@@ -250,7 +249,7 @@ export default async function BankAccountPage({
       {hasData && (
         <div data-view="trends" className="space-y-6">
           {/* Two equal halves, like the rows above and below */}
-          <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
+          <div className="wallet-charts grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
             <IncomeExpenseChart data={chartData} selectedMonth={month} accountId={account.id} flow={flow} />
             <BalanceChart data={balancePoints} analysisHref={bankCategoryAnalysisHref(account.id, period)} />
           </div>

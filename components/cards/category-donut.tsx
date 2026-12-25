@@ -87,7 +87,7 @@ function CategoryDonutInner({
         // Centred in whatever height the card gets (as tall as its pair, side by side)
         <p className="flex flex-1 items-center justify-center py-10 text-center text-sm text-muted-foreground">{emptyText}</p>
       ) : (
-      <div className="flex flex-col md:flex-row gap-4 items-center">
+      <div className="category-donut__body flex flex-col md:flex-row gap-4 items-center">
         <ChartFigure
           label="התפלגות לפי קטגוריה"
           summary={describeShares(chartData, formatCurrencyWhole)}
@@ -122,7 +122,7 @@ function CategoryDonutInner({
         </ChartFigure>
 
         {/* Legend as a table: category | amount, on one grid so the columns line up */}
-        <div ref={legendRef} className="flex w-full min-w-0 flex-1 flex-col gap-0.5">
+        <div ref={legendRef} className="category-donut__legend flex w-full min-w-0 flex-1 flex-col gap-0.5">
           {chartData.map(entry => {
             return (
               <button

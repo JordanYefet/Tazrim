@@ -8,7 +8,6 @@ import {
   useMemo,
   useRef,
   useState,
-  type CSSProperties,
   type Dispatch,
   type MouseEvent,
   type ReactNode,
@@ -41,7 +40,6 @@ import {
   stackLayout,
   translateYOf,
   walletModeFor,
-  walletVars,
   type CardPlacement,
   type WalletMode,
 } from '@/lib/cards/wallet-motion'
@@ -252,57 +250,6 @@ function swapCard(el: HTMLElement, to: CardPlacement, role: 'in' | 'out'): Anima
 
 const SHIFT_ID = 'wallet-shift'
 
-/** Below lg the shell is one column: the switch, the figures and the rest are all under the wallet */
-const PHONE_QUERY = '(max-width: 1023.98px)'
-const BELOW = '.wallet-shell__switch, .wallet-shell__beside, .wallet-shell__rest'
-const SLIDE_ID = 'wallet-slide'
-/**
- * Phones: the box changed height with the mode (an open card's box is the card's
- * height, the stack's is taller; lib/cards/wallet-motion.ts, OPEN_Y). The page
- * under the wallet is already in its new place: it starts `by` px from there and
- * slides in on the cards' spring, so it moves with the card rather than jumping.
- * `translate` only (no layout per frame; the page's own entrance uses `transform`).
- */
-function slideBelow(box: HTMLElement, by: number) {
-  if (prefersReducedMotion()) return
-  const shell = box.closest('.wallet-shell')
-  if (!shell) return
-  for (const el of shell.querySelectorAll<HTMLElement>(BELOW)) {
-    // From where it is on screen now (a slide still running carries on from there)
-    const from = translateYOf(getComputedStyle(el).translate) + by
-    el.getAnimations().find(a => a.id === SLIDE_ID)?.cancel()
-    if (Math.abs(from) < 0.5) continue
-    el.animate(carryFrames(from, 0), { id: SLIDE_ID, duration: SPRING.duration, fill: 'backwards' })
-  }
-}
-/** Each part's top on the page at the last render, without any slide that was running (recordBelow) */
-const belowTops = new WeakMap<HTMLElement, number>()
-const layoutTop = (el: HTMLElement) => el.getBoundingClientRect().top + window.scrollY - translateYOf(getComputedStyle(el).translate)
-/** Notes where each part under (and beside) the wallet sits, for slideBelowFrom at the next change */
-function recordBelow(box: HTMLElement) {
-  const shell = box.closest('.wallet-shell')
-  if (!shell) return
-  for (const el of shell.querySelectorAll<HTMLElement>(BELOW)) belowTops.set(el, layoutTop(el))
-}
-/**
- * The wallet opened or closed on the same page: each part under it starts where it was (recordBelow) and slides
- * to its new place on the cards' spring. A part that stayed (a desktop's figures, in the wallet's row) doesn't move.
- */
-function slideBelowFrom(box: HTMLElement) {
-  if (prefersReducedMotion()) return
-  const shell = box.closest('.wallet-shell')
-  if (!shell) return
-  for (const el of shell.querySelectorAll<HTMLElement>(BELOW)) {
-    const was = belowTops.get(el)
-    if (was === undefined) continue
-    const by = was - layoutTop(el)
-    if (Math.abs(by) < 0.5) continue
-    const from = translateYOf(getComputedStyle(el).translate) + by
-    el.getAnimations().find(a => a.id === SLIDE_ID)?.cancel()
-    if (Math.abs(from) < 0.5) continue
-    el.animate(carryFrames(from, 0), { id: SLIDE_ID, duration: SPRING.duration, fill: 'backwards' })
-  }
-}
 /** Each running carry's offsets (px), so a foreseen box move can carry it on */
 const shifts = new WeakMap<Animation, { from: number; to: number }>()
 
@@ -434,6 +381,8 @@ export function CardWallet({
   const [heroTotal, setHeroTotal] = useState<HeroTotal | null>(null)
   const [stackTotal, setStackTotal] = useState<number | null>(null)
   const [stackNet, setStackNet] = useState<PeriodNet | null>(null)
+  // The wallet, opened by a tap, lies over the page: a scrim dims what is behind it
+  const [fanned, setFanned] = useState(false)
 
   const info = useMemo(() => cards.map(c => ({ id: c.id, archived: c.archived })), [cards])
   const routeMode = walletModeFor(pathname, info, base)
@@ -481,10 +430,9 @@ export function CardWallet({
     <StackNetContext.Provider value={setStackNet}>
     <div className="wallet-shell mx-auto max-w-7xl" data-pending={pending || undefined} aria-busy={pending || undefined}>
       {children}
+      <div className="wallet-scrim" data-shown={fanned || undefined} aria-hidden onClick={() => setFanned(false)} />
       <div className="wallet-shell__wallet">
-        {/* The box's height is CSS (lib/cards/wallet-motion.ts, OPEN_Y): it follows the
-            cards (one card tall when open or closed, the stack's when the stack is open)
-            and the page under it slides with them (slideBelow, slideBelowFrom) */}
+        {/* The box is always one card tall; the open stack lies over the page (globals.css) */}
         <Wallet
           kind={kind}
           cards={cards}
@@ -496,6 +444,8 @@ export function CardWallet({
           stackTotal={stackTotal}
           setStackTotal={setStackTotal}
           stackNet={stackNet}
+          fanned={fanned}
+          setFanned={setFanned}
         />
       </div>
     </div>
@@ -525,6 +475,8 @@ function Wallet({
   stackTotal,
   setStackTotal,
   stackNet,
+  fanned,
+  setFanned,
 }: {
   kind: WalletKind
   cards: WalletCard[]
@@ -536,6 +488,9 @@ function Wallet({
   stackTotal: number | null
   setStackTotal: Dispatch<SetStateAction<number | null>>
   stackNet: PeriodNet | null
+  /** Opened by a tap (not the spread it arrives with) */
+  fanned: boolean
+  setFanned: Dispatch<SetStateAction<boolean>>
 }) {
   // Back to front: the first (oldest) card is in front, so it comes last. Past three, the
   // front three stand in the pocket and a "+N" tab at the back holds the rest (stackLayout)
@@ -547,8 +502,8 @@ function Wallet({
   // As the iPhone app (ENG-178; desktop too since ENG-179): the stack rests closed, every card inside the pocket and
   // only the front card's face in the notch; it arrives spread and tucks in, a tap opens it, a tap on the pocket
   // closes it again
-  const [closed, setClosed] = useState(false)
-  const isClosed = mode.kind === 'stack' && closed
+  const [arrived, setArrived] = useState(false)
+  const isClosed = mode.kind === 'stack' && arrived && !fanned
   const closedPlace = useMemo(() => closedPlacements(place, stackOrder), [place, stackOrder])
 
   // Server render and first paint use the first mode's positions as React
@@ -573,8 +528,6 @@ function Wallet({
   const [initialPocket] = useState(() => pocketPlace(mode))
   const lastMode = useRef(mode)
   const lastTop = useRef<number | null>(null)
-  // The box's height at the last render (phones: it follows the mode, see slideBelow)
-  const lastBoxHeight = useRef<number | null>(null)
   // The open card shows its total as it lands (from LAND_AT of its motion), and hides it as soon as it moves
   const [settledId, setSettledId] = useState<string | null>(mode.kind === 'open' ? mode.id : null)
 
@@ -617,13 +570,6 @@ function Wallet({
     // The pocket's total belongs to the stack on screen: drop it when the stack closes
     if (mode.kind !== 'stack') setStackTotal(null)
     setSettledId(null)
-    // Phones: the box took the new mode's height; the page under it slides with the cards (a desktop's new
-    // page beside and under the wallet arrives with its own entrance)
-    const shrinking = boxRef.current
-    if (shrinking && lastBoxHeight.current !== null && window.matchMedia(PHONE_QUERY).matches) {
-      const by = lastBoxHeight.current - shrinking.offsetHeight
-      if (Math.abs(by) >= 0.5) slideBelow(shrinking, by)
-    }
     // The pocket drops away with the other cards (or rises back with them)
     if (pocketRef.current) moveCard(pocketRef.current, pocketPlace(mode), {})
     // Glass cards show the glass baked for where they are going, from the start of the motion
@@ -675,24 +621,31 @@ function Wallet({
   // The stack tucks into the pocket once it has arrived (spread, as the cards land), and opens again whenever
   // it is left
   useEffect(() => {
+    setFanned(false)
     if (mode.kind !== 'stack') {
-      setClosed(false)
+      setArrived(false)
       return
     }
-    const t = window.setTimeout(() => setClosed(true), prefersReducedMotion() ? 0 : 550)
+    const t = window.setTimeout(() => setArrived(true), prefersReducedMotion() ? 0 : 550)
     return () => window.clearTimeout(t)
-  }, [mode.kind])
+  }, [mode.kind, setFanned])
 
-  // Closed ⇄ open: the cards and the pocket move together; the box takes the new height and the page under it
-  // slides with the cards from where each part was (slideBelowFrom; on a desktop the figures beside the wallet
-  // stay in their row and only grow or shrink with it)
+  // Esc closes the open wallet (the "+N" list, when it is up, takes the key for itself)
+  useEffect(() => {
+    if (!fanned || moreOpen) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !e.defaultPrevented) setFanned(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [fanned, moreOpen, setFanned])
+
+  // Closed ⇄ open: the cards and the pocket move together; the box keeps its height, so the page stays still
   const lastClosed = useRef(isClosed)
   useLayoutEffect(() => {
     if (lastClosed.current === isClosed) return
     lastClosed.current = isClosed
     if (mode.kind !== 'stack') return
-    const box = boxRef.current
-    if (box) slideBelowFrom(box)
     const to = isClosed ? closedPlace : place
     if (pocketRef.current) moveCard(pocketRef.current, isClosed ? closedPocket() : pocketPlace(mode), {})
     // Closing, the front card goes in first; opening, it comes out first and the others follow
@@ -710,8 +663,6 @@ function Wallet({
   useLayoutEffect(() => {
     const box = boxRef.current
     if (!box) return
-    lastBoxHeight.current = box.offsetHeight
-    recordBelow(box)
     const top = box.getBoundingClientRect().top + window.scrollY
     const prevTop = lastTop.current
     lastTop.current = top
@@ -746,7 +697,7 @@ function Wallet({
     mode.kind === 'open' && heroTotal?.accountId === mode.id && settledId === mode.id ? heroTotal : null
 
   return (
-    <div className="wallet" data-mode={mode.kind} data-kind={kind} data-closed={isClosed || undefined} style={walletVars(stackOrder.length) as CSSProperties}>
+    <div className="wallet" data-mode={mode.kind} data-kind={kind} data-closed={isClosed || undefined}>
       <div ref={boxRef} className="wallet__box">
         {cards.map(c => {
           const p = place.get(c.id)!
@@ -783,7 +734,7 @@ function Wallet({
                   // Closed, a tap opens the wallet first (the strips show); the next tap on a strip opens the card
                   if (isClosed) {
                     e.preventDefault()
-                    setClosed(false)
+                    setFanned(true)
                     return
                   }
                   if (isPlainClick(e)) announceWalletRoute(href)
@@ -844,7 +795,7 @@ function Wallet({
               <button
                 type="button"
                 tabIndex={p.hidden ? -1 : undefined}
-                onClick={() => (isClosed ? setClosed(false) : setMoreOpen(true))}
+                onClick={() => (isClosed ? setFanned(true) : setMoreOpen(true))}
                 className="wallet-card__link wallet-more"
                 aria-label={`עוד ${overflow.length} ${word}`}
               >
@@ -871,7 +822,7 @@ function Wallet({
             aria-hidden={mode.kind !== 'stack' || undefined}
             // The pocket opens and closes the wallet (ENG-178, ENG-179)
             onClick={() => {
-              if (mode.kind === 'stack') setClosed(c => !c)
+              if (mode.kind === 'stack' && arrived) setFanned(f => !f)
             }}
           >
             {/* The shadow and the notch's mask stay behind the text, not around it (globals.css) */}

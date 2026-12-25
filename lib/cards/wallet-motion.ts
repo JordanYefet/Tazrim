@@ -128,24 +128,12 @@ function pocketTopExpr(stackCount: number): string {
   return stackCount <= 1 ? FRONT_PEEK : `${stackCount - 1} * ${STRIP} + ${FRONT_PEEK}`
 }
 
-/**
- * Where the open card sits, as a CSS length: at the top of the box, which shrinks
- * to the card (`.wallet[data-mode='open'] .wallet__box`), and the page under the
- * wallet slides up with it (components/cards/card-wallet.tsx), so an open card has
- * no empty band above and below it. Since ENG-179 this holds on every screen (a
- * desktop used to keep the stack's height and centre the card, so the row beside
- * the wallet was always the stack's height). The wallet sets `--wallet-box-h` (walletVars).
- */
+/** Where the open card sits, as a CSS length: at the top of the box, which is always one card tall (globals.css). */
 export const OPEN_Y = 'var(--wallet-open-y)'
-
-/** The wallet's CSS variables for this many cards in the stack (see OPEN_Y). */
-export function walletVars(stackCount: number): Record<'--wallet-box-h', string> {
-  return { '--wallet-box-h': boxHeight({ kind: 'stack' }, stackCount) }
-}
 
 /**
  * How far down the open card sits on a desktop (CSS): centred in the box, which
- * stays the stack's height (boxHeight), so the space it leaves is split above
+ * is as tall as the stack, so the space it leaves is split above
  * and below it. Without a stack the box is one card tall: no offset.
  */
 export function openOffset(stackCount: number): string {
@@ -164,17 +152,6 @@ export function openOffsetPx(walletWidth: number, stackCount: number, atTop = fa
 /** Where the pocket's top sits in the stack (CSS): just under the front card's strip. */
 export function pocketTop(stackCount: number): string {
   return `calc(${pocketTopExpr(stackCount)})`
-}
-
-/**
- * Height of the open stack's box (CSS): the cards down to the pocket's bottom.
- * An open card's box, and a closed stack's (CLOSED_BOX_H), is one card tall
- * (CSS, see OPEN_Y). The stack is always the taller (its front peek plus the
- * pocket exceed one card). Without a stack (only archived cards): one card.
- */
-export function boxHeight(_mode: WalletMode, stackCount: number): string {
-  if (stackCount < 1) return `${CARD_HEIGHT_CQW}cqw`
-  return `calc(${pocketTopExpr(stackCount)} + ${POCKET_HEIGHT_CQW}cqw)`
 }
 
 /**
@@ -284,16 +261,13 @@ export function translateYOf(computed: string | null | undefined): number {
 
 /**
  * The wallet at rest on a phone (ENG-178, the iPhone app's design A2, WalletStack): closed, one card tall. The
- * pocket's top sits a small lip under the box's top and every card stands inside it, its bottom on the pocket's
- * bottom, so only the front card's face shows through the thumb notch. A tap opens it to the stack (each card's
+ * pocket's top sits a small lip under the box's top and every card stands inside it, clear of
+ * its bottom edge, so only the front card's face shows through the thumb notch. A tap opens it to the stack (each card's
  * strip above the pocket); a tap on a strip opens that card.
  */
 export const CLOSED_POCKET_TOP_CQW = CARD_HEIGHT_CQW - POCKET_HEIGHT_CQW
-/** A tucked card's top: its bottom on the pocket's bottom */
-export const CLOSED_CARD_TOP_CQW = CLOSED_POCKET_TOP_CQW + POCKET_HEIGHT_CQW - CARD_HEIGHT_CQW * STACK_SCALE
-/** The closed wallet's box: one card tall */
-export const CLOSED_BOX_H = `${CARD_HEIGHT_CQW}cqw`
-
+/** A tucked card's top: just under the pocket's, so its bottom stays well inside the leather and never shows below it */
+export const CLOSED_CARD_TOP_CQW = CLOSED_POCKET_TOP_CQW + 0.6
 /** Every stack card's place in the closed wallet (the others keep `open`'s places) */
 export function closedPlacements(open: Map<string, CardPlacement>, stackOrder: string[]): Map<string, CardPlacement> {
   const out = new Map(open)
