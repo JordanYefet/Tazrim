@@ -17,14 +17,18 @@ describe('avatarMark', () => {
 
 describe('profileRows', () => {
   it('shows everything for a signed-in person', () => {
-    expect(profileRows(true)).toEqual(['who', 'sync', 'upload', 'settings', 'signout'])
+    expect(profileRows({ signedIn: true })).toEqual(['who', 'sync', 'upload', 'accounts', 'settings', 'signout'])
   })
 
   it('drops the person rows with the login off', () => {
-    expect(profileRows(false)).toEqual(['sync', 'upload', 'settings'])
+    expect(profileRows({ signedIn: false })).toEqual(['sync', 'upload', 'accounts', 'settings'])
+  })
+
+  it('has the categories on phones, where no sidebar shows them', () => {
+    expect(profileRows({ signedIn: false, phone: true })).toEqual(['sync', 'upload', 'categories', 'accounts', 'settings'])
   })
 
   it('keeps the way to Settings in the read-only demo, without the sync', () => {
-    expect(profileRows(false, true)).toEqual(['upload', 'settings'])
+    expect(profileRows({ signedIn: false, readOnly: true })).toEqual(['upload', 'accounts', 'settings'])
   })
 })

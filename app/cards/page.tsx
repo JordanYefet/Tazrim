@@ -5,7 +5,7 @@ import { CardStatTiles } from '@/components/cards/card-summary-cards'
 import { MonthlySpendingChart } from '@/components/cards/monthly-spending-chart'
 import { CardStackTotal } from '@/components/cards/card-wallet'
 import { WalletViews } from '@/components/cards/wallet-views'
-import { EmptyState, ManageAccountsLink, PageHeading } from '@/components/accounts/page-parts'
+import { EmptyState, PageHeading } from '@/components/accounts/page-parts'
 import { listAccounts } from '@/lib/db/accounts'
 import { getCCCategoryMonthly, getCCCategoryStats, getCCMonthlySummary, getCCTransactions } from '@/lib/db/cards'
 import { getCategories } from '@/lib/db/categories'
@@ -121,11 +121,7 @@ export default async function CardsPage({ searchParams }: { searchParams: Promis
   const total = perCard.reduce((s, c) => s + c.total, 0)
   const hasData = lastMonthWithData(combined) > 0
 
-  const heading = (
-    <PageHeading period={{ year: Number(year), month }} title="כרטיסי אשראי">
-      <ManageAccountsLink />
-    </PageHeading>
-  )
+  const heading = <PageHeading period={{ year: Number(year), month }} title="כרטיסי אשראי" />
 
   if (accounts.length === 0 || !table) {
     return (

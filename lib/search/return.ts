@@ -1,6 +1,6 @@
 /**
  * The search survives a result opened from it (ENG-170, as the iPhone app's search tab): following a result from
- * /search keeps its query string here, and the header's search button leads back to that search while the
+ * /search keeps its query string here, and the phone's search tab leads back to that search while the
  * account page it opened (or another account page) is shown. Leaving for any other page clears it, so a fresh
  * search starts empty. The query itself stays in the URL (lib/search/query.ts), so a search stays linkable.
  */
@@ -33,7 +33,10 @@ export function forgetSearch() {
   } catch {}
 }
 
-/** Where the search button leads: back to the kept search on an account page, else an empty search. */
-export function searchHref(pathname: string, kept: string): string {
-  return keepsSearch(pathname) && kept ? `/search?${kept}` : '/search'
+/**
+ * Where the search tab leads: back to the kept search on an account page, else an empty search. That one names the
+ * year its category tiles show, so a page the browser kept from another year is never the one that opens.
+ */
+export function searchHref(pathname: string, kept: string, year: number): string {
+  return keepsSearch(pathname) && kept ? `/search?${kept}` : `/search?year=${year}`
 }

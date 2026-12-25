@@ -1,24 +1,25 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useRef } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { Building2, CreditCard, House, LayoutDashboard, Lightbulb, Tag } from 'lucide-react'
+import { Building2, CreditCard, House, LayoutDashboard, Lightbulb, Search } from 'lucide-react'
 import { cn } from '@/lib/utils/cn'
 import { isNavActive } from '@/lib/accounts/routes'
-import { INSIGHTS_DEFAULT, isInsightsActive, readInsightsChoice } from '@/lib/nav/insights'
+import { INSIGHTS_DEFAULT, isInsightsActive } from '@/lib/nav/insights'
 import { usePeriodHref } from './period-context'
 import { useTabBubble } from './tab-bubble'
+import { useSearchHref } from '@/hooks/use-search-href'
 import { useTabBarShrunk } from '@/hooks/use-tab-bar-shrunk'
 
-// Five pages in the iPhone app's order (right to left): home first, then banks, cards, insights and categories;
-// settings, uploads and the rest live in the profile card
+// Five pages in the iPhone app's order (right to left): home first, then banks, cards, insights and search;
+// categories, settings, uploads and the rest live in the profile card
 const TABS: { href: string; label: string; title?: string; icon: typeof LayoutDashboard }[] = [
   { href: '/', label: 'ראשי', icon: House },
   { href: '/banks', label: 'בנקים', icon: Building2 },
   { href: '/cards', label: 'כרטיסים', title: 'כרטיסי אשראי', icon: CreditCard },
   { href: INSIGHTS_DEFAULT, label: 'תובנות', title: 'תובנות: קבועים, תחזית, ניתוח', icon: Lightbulb },
-  { href: '/categories', label: 'קטגוריות', icon: Tag },
+  { href: '/search', label: 'חיפוש', icon: Search },
 ]
 
 /** The tab is "on" for every page it holds, not only for its own href */
@@ -47,11 +48,9 @@ function TabIcon({ active, icon: Icon }: { active: boolean; icon: typeof LayoutD
 export function BottomNav() {
   const pathname = usePathname()
   const periodHref = usePeriodHref()
-  // The insights page last chosen; read after mount so the server render and hydration agree
-  const [insightsHref, setInsightsHref] = useState(INSIGHTS_DEFAULT)
-  useEffect(() => setInsightsHref(readInsightsChoice()), [pathname])
-  const tabHref = (href: string) => (href === INSIGHTS_DEFAULT ? insightsHref : href)
-  // Settings, uploads and the like are not tabs: no slot, the capsule hides
+  const searchHref = useSearchHref()
+  const tabHref = (href: string) => (href === '/search' ? searchHref : periodHref(href))
+  // Categories, settings, uploads and the like are not tabs: no slot, the capsule hides
   const activeSlot = TABS.findIndex(t => tabActive(pathname, t.href))
 
   const router = useRouter()
@@ -63,7 +62,7 @@ export function BottomNav() {
     activeSlot,
     routeKey: pathname,
     onCommit: slot => {
-      if (!tabActive(pathname, TABS[slot].href)) router.push(periodHref(tabHref(TABS[slot].href)))
+      if (!tabActive(pathname, TABS[slot].href)) router.push(tabHref(TABS[slot].href))
       return slot
     },
   })
@@ -99,7 +98,7 @@ export function BottomNav() {
         return (
           <Link
             key={href}
-            href={periodHref(tabHref(href))}
+            href={tabHref(href)}
             // The whole page, fetched ahead and kept (next.config.ts staleTimes): a tap lands on a page
             // that is already here. Writes drop the kept pages (fresh-data.tsx)
             prefetch

@@ -21,12 +21,13 @@ export default async function SearchPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>
 }) {
-  const filters = parseSearchParams(await searchParams)
+  const params = await searchParams
+  const filters = parseSearchParams(params)
   // The page always starts from the first page; "load more" continues through the API
   delete filters.cursor
   // A result's category opens the category window: its lists, colours (ranked as on the
-  // overview, by the remembered period's year) and the descriptions saved row by row
-  const { year } = await withResolvedPeriod({})
+  // overview, by the remembered period's year, or the one the search tab's link names) and the descriptions saved row by row
+  const { year } = await withResolvedPeriod({ year: typeof params.year === 'string' ? params.year : undefined })
   const [page, accounts, categories, expense, income, generic] = await Promise.all([
     searchTransactions(filters),
     listAccounts({ includeArchived: true }),

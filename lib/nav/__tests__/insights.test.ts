@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { insightsPageOf, isInsightsActive, parseInsightsChoice } from '../insights'
+import { INSIGHTS_DEFAULT, INSIGHTS_PAGES, insightsPageOf, isInsightsActive } from '../insights'
 
 describe('insights tab', () => {
   it('is active on the three pages and their sub-paths', () => {
@@ -20,12 +20,8 @@ describe('insights tab', () => {
     expect(insightsPageOf('/')).toBeNull()
   })
 
-  it('trusts only a stored page, else the default', () => {
-    expect(parseInsightsChoice('/recurring')).toBe('/recurring')
-    expect(parseInsightsChoice('/analysis')).toBe('/analysis')
-    expect(parseInsightsChoice('/settings')).toBe('/recurring')
-    expect(parseInsightsChoice('')).toBe('/recurring')
-    expect(parseInsightsChoice(null)).toBe('/recurring')
-    expect(parseInsightsChoice(undefined)).toBe('/recurring')
+  it('opens on the recurring charges, the first page of the switch', () => {
+    expect(INSIGHTS_DEFAULT).toBe('/recurring')
+    expect(INSIGHTS_PAGES[0].href).toBe(INSIGHTS_DEFAULT)
   })
 })

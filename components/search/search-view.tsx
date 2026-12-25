@@ -112,6 +112,12 @@ export function SearchView({ filters, queryString, page, accounts, categories, c
 
   useEffect(() => () => clearTimeout(timer.current), [])
 
+  // Ready to type on a computer. On phones search is a tab: its keyboard opens on a tap of the field, as in the iPhone app
+  const inputRef = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    if (window.matchMedia('(min-width: 768px)').matches) inputRef.current?.focus()
+  }, [])
+
   function push(next: FormState, delay: number) {
     clearTimeout(timer.current)
     timer.current = setTimeout(() => {
@@ -157,7 +163,7 @@ export function SearchView({ filters, queryString, page, accounts, categories, c
               onChange={e => update({ text: e.target.value }, DEBOUNCE_MS)}
               placeholder="בית עסק, תיאור, הערה או סכום…"
               enterKeyHint="search"
-              autoFocus
+              ref={inputRef}
               className={cn(field, 'h-10 pr-9')}
             />
           </label>

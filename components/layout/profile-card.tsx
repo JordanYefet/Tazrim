@@ -4,8 +4,9 @@ import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
-import { AlertCircle, ChevronLeft, Check, EyeOff, LogOut, MessageSquare, RefreshCw, RotateCw, Settings, Upload, User } from 'lucide-react'
+import { AlertCircle, ChevronLeft, Check, EyeOff, LogOut, MessageSquare, RefreshCw, RotateCw, Settings, Settings2, Tag, Upload, User } from 'lucide-react'
 import { cn } from '@/lib/utils/cn'
+import { settingsAccountsHref } from '@/lib/accounts/routes'
 import { avatarMark, profileRows, type AvatarMark } from '@/lib/nav/profile-card'
 import { face, needsCodeNow, type Tone } from '@/components/sync/sync-face'
 import { SyncDialog } from '@/components/sync/sync-dialog'
@@ -81,8 +82,8 @@ const GO: Record<Tone, string> = {
 /**
  * The header's profile avatar (replaces the sync button, ENG-91): the person's initial, or a
  * plain person with the login off. It wears the sync's state (a ring turning while it runs, a
- * badge for a code, done or failed) and opens a small card: sync, uploads, settings, people and
- * devices, signing out. The sync row opens the sync panel (SyncDialog), which holds the work.
+ * badge for a code, done or failed) and opens a small card: sync, uploads, categories (phones),
+ * managing the accounts, settings, people and devices, signing out. The sync row opens the sync panel (SyncDialog), which holds the work.
  * In the read-only demo it is the way to Settings, with nothing about the sync.
  */
 export function ProfileButton({ readOnly = false }: { readOnly?: boolean }) {
@@ -126,12 +127,12 @@ export function ProfileButton({ readOnly = false }: { readOnly?: boolean }) {
   const rowTitle = tone === 'idle' ? 'סנכרון חשבונות' : title
   const needsCode = needsCodeNow(sync.run, sync.queue)
   const mark = avatarMark(tone, needsCode)
-  const rows = profileRows(!!me, readOnly)
+  const phone = usePhoneLayout()
+  const rows = profileRows({ signedIn: !!me, readOnly, phone })
   const has = (r: (typeof rows)[number]) => rows.includes(r)
   const TileIcon = tone === 'attention' ? (needsCode ? MessageSquare : AlertCircle) : tone === 'failed' ? AlertCircle : RefreshCw
   const goLabel = tone === 'attention' ? (needsCode ? 'הזנה' : 'פתיחה') : 'סנכרון'
   const privacy = usePrivacy()
-  const phone = usePhoneLayout()
   // Pulling the page down refreshes it in the installed app (pull-to-refresh.tsx); a drag needs a
   // single-tap alternative (WCAG 2.5.7), so the card has the same refresh as a row
   const router = useRouter()
@@ -269,6 +270,26 @@ export function ProfileButton({ readOnly = false }: { readOnly?: boolean }) {
                 <Link href={periodHref('/upload')}>
                   <Upload className="h-4 w-4 text-muted-foreground" aria-hidden />
                   העלאת קבצים
+                </Link>
+              </DropdownMenu.Item>
+            )}
+            <DropdownMenu.Separator className="mx-1.5 my-1 h-px bg-border" />
+            {has('categories') && (
+              <>
+                <DropdownMenu.Item asChild className={MENU_ITEM}>
+                  <Link href="/categories">
+                    <Tag className="h-4 w-4 text-muted-foreground" aria-hidden />
+                    קטגוריות
+                  </Link>
+                </DropdownMenu.Item>
+                <DropdownMenu.Separator className="mx-1.5 my-1 h-px bg-border" />
+              </>
+            )}
+            {has('accounts') && (
+              <DropdownMenu.Item asChild className={MENU_ITEM}>
+                <Link href={settingsAccountsHref({})}>
+                  <Settings2 className="h-4 w-4 text-muted-foreground" aria-hidden />
+                  ניהול חשבונות
                 </Link>
               </DropdownMenu.Item>
             )}
