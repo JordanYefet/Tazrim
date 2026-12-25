@@ -6,6 +6,7 @@ import { suggestKeyword } from '@/lib/insights/keyword-rules'
 import { formatCurrency } from '@/lib/utils/currency'
 import { toSearchParams, type SearchResult } from '@/lib/search/query'
 import type { ResultScope } from './save-result-category'
+import { categoryColorOf } from '@/lib/utils/category-colors'
 
 /** What a combined row's category window needs (the search page, a category's year) */
 export interface PickerData {
@@ -54,7 +55,7 @@ export function ResultCategoryWindow({ result, picker, onClose, onSave }: {
       detail={r.note}
       amount={formatCurrency(Math.abs(r.amount))}
       amountTone={income ? 'income' : 'expense'}
-      categories={names.map(name => ({ name, color: picker.colors[name] }))}
+      categories={names.map(name => ({ name, color: picker.colors[name] ?? categoryColorOf(name) }))}
       createKind={income ? 'INCOME' : 'EXPENSE'}
       current={r.category && (picker.expense.includes(r.category) || picker.income.includes(r.category)) ? r.category : null}
       allowNone={bank}

@@ -9,7 +9,7 @@ import { SegmentedTrack } from '@/components/ui/segmented'
 import { usePeriodHref } from './period-context'
 
 /**
- * Phone only: תחזית · קבועים · ניתוח. Lives in the (insights) layout so it stays
+ * Phone only: קבועים · תחזית · ניתוח. Lives in the (insights) layout so it stays
  * mounted while the pages change and the thumb can slide. The page shown is saved
  * as the "תובנות" tab's target (lib/nav/insights.ts).
  */

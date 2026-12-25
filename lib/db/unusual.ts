@@ -76,12 +76,15 @@ export interface UnusualQuery {
 export async function getUnusualTransactions(query: UnusualQuery = {}): Promise<UnusualTransaction[]> {
   const where = { ...accountWhere(query.accountId), ignored: false }
   const [bankRows, cardRows, dismissals] = await Promise.all([
+    // (day, id) order, as the iPhone app reads them, so same-day ties resolve the same way on both
     prisma.bankTransaction.findMany({
       where: { ...where, ...COUNTED_BANK_ROWS },
+      orderBy: [{ date: 'asc' }, { id: 'asc' }],
       select: { id: true, accountId: true, date: true, description: true, originalDescription: true, debit: true, credit: true },
     }),
     prisma.creditCardTransaction.findMany({
       where,
+      orderBy: [{ billingDate: 'asc' }, { id: 'asc' }],
       select: {
         id: true, accountId: true, transactionDate: true, billingDate: true, merchantName: true, chargedAmount: true,
         category: true, categoryOverride: true,

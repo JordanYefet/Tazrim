@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import { ChartHeader, SECTION } from '@/components/accounts/page-parts'
 import { RollingNumber } from '@/components/ui/rolling-number'
-import { OTHER_COLOR } from '@/lib/utils/category-colors'
+import { OTHER_COLOR, categoryColorOf } from '@/lib/utils/category-colors'
 import { groupCategoryBars } from '@/lib/insights/category-bars'
 
 const GROW = 'transition-[width] duration-page ease-ui motion-reduce:transition-none'
@@ -34,7 +34,7 @@ export function CategoryBars({
   emptyText?: string
 }) {
   const { rows, total, max } = groupCategoryBars(ranked, amounts)
-  const colorOf = (key: string, other: boolean) => (other ? OTHER_COLOR : (colors[key] ?? OTHER_COLOR))
+  const colorOf = (key: string, other: boolean) => (other ? OTHER_COLOR : (colors[key] ?? categoryColorOf(key)))
 
   return (
     <section className={`${SECTION} flex flex-col`}>

@@ -1,9 +1,11 @@
+import { Suspense } from 'react'
 import pkg from '@/package.json'
 import { ThemeSelector } from '@/components/layout/theme-selector'
 import { AccessibilitySettings } from '@/components/a11y/accessibility-settings'
 import { BackgroundSettings } from '@/components/settings/background-settings'
 import { GeneralSettings } from '@/components/settings/general-settings'
 import { AdminOnly } from '@/components/settings/admin-only'
+import { SettingsCardSkeleton } from '@/components/settings/settings-skeleton'
 import { SettingsBlock } from '@/components/settings/settings-block'
 import { VersionCard } from '@/components/updates/version-card'
 import { viewerIsAdmin } from '@/lib/auth/http'
@@ -17,10 +19,7 @@ export async function GeneralGroup() {
   const mode = settingsMode()
   const show = new Set(visibleSections('general', mode))
   const admin = await viewerIsAdmin()
-  const [view, update] = await Promise.all([
-    show.has('general') ? getAppSettingsView() : null,
-    show.has('updates') ? getUpdateView().catch(() => null) : null,
-  ])
+  const view = show.has('general') ? await getAppSettingsView() : null
   return (
     <>
       <SettingsBlock id="appearance" title="מראה">
@@ -48,16 +47,28 @@ export async function GeneralGroup() {
       {show.has('updates') && (
         <SettingsBlock id="updates" title="עדכונים" description="הגרסה המותקנת, בדיקה אם יצאה גרסה חדשה ועדכון אליה.">
           <AdminOnly admin={admin}>
-            {update ? (
-              <VersionCard initial={update} />
-            ) : (
-              <p className="rounded-xl surface p-5 text-sm text-muted-foreground">
-                גרסה <span dir="ltr" className="tabular-nums">{pkg.version}</span>
-              </p>
-            )}
+            <Suspense fallback={<SettingsCardSkeleton rows={4} className="h-[31rem] md:h-[29rem]" />}>
+              <Updates />
+            </Suspense>
           </AdminOnly>
         </SettingsBlock>
       )}
     </>
+  )
+}
+
+/** Asks the update helper (another container), so it comes in on its own and the rest of the tab doesn't wait */
+async function Updates() {
+  const update = await getUpdateView().catch(() => null)
+  return (
+    <div className="settings-arrive">
+      {update ? (
+        <VersionCard initial={update} />
+      ) : (
+        <p className="rounded-xl surface p-5 text-sm text-muted-foreground">
+          גרסה <span dir="ltr" className="tabular-nums">{pkg.version}</span>
+        </p>
+      )}
+    </div>
   )
 }

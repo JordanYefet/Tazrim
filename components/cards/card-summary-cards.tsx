@@ -49,10 +49,10 @@ function cardStats({
 }
 
 /**
- * The monthly average (one full-width tile), beside the wallet: on a card's page (the
- * total sits on the card) and on /cards under the card list (the total is on
- * the pocket). `className` sizes the pair (flex-1 fills the wallet's height);
- * with monthly data, each tile fills that height with a small chart by month.
+ * The monthly average (one full-width tile), beside the wallet: on /cards (the total is
+ * on the pocket) and on a card's page (the total is on the card). `className` sizes it
+ * (flex-1 fills the wallet's height); with monthly data it fills that height with a small
+ * chart by month.
  */
 export function CardStatTiles({ className, ...props }: Props & { className?: string }) {
   return <StatGrid className={className} stats={cardStats(props)} />

@@ -301,7 +301,7 @@ export function NetBalance({
       aria-label="מאזן נטו"
       className={cn(
         'flex flex-col justify-between rounded-xl surface-hero p-4',
-        compact ? 'gap-3 py-3 sm:px-5' : 'gap-6 sm:p-6'
+        compact ? 'gap-2 py-2.5 sm:px-5' : 'gap-6 sm:p-6'
       )}
     >
       <div>
@@ -465,7 +465,7 @@ export function DashboardSummaryCards({
   cardSplit,
 }: Props) {
   const qs = query ? `?${query}` : ''
-  // Income and expenses open the banks page already filtered to their side (FlowFilter's ?flow=)
+  // Income and expenses open the banks page already filtered to their side (?flow=, the filter button's הכנסות / הוצאות)
   const flowQs = (flow: 'in' | 'out') => `?${query ? `${query}&` : ''}flow=${flow}`
   // Bank expenses already include the card payment, so the net is bank-only
   const net = bankIncome - bankExpense

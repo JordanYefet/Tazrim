@@ -1,7 +1,6 @@
 import { notFound } from 'next/navigation'
 import { cookies } from 'next/headers'
 import { columnsCookie, parseColumns } from '@/lib/tables/columns'
-import { cn } from '@/lib/utils/cn'
 import { FileSpreadsheet, Upload } from 'lucide-react'
 import { bankStats } from '@/components/bank/bank-summary-cards'
 import { NetBalance, StatPanel } from '@/components/dashboard/summary-cards'
@@ -24,7 +23,6 @@ import { rankCategories } from '@/lib/insights/category-insights'
 import { categoryColorMap } from '@/lib/utils/category-colors'
 import { getAccount, listAccounts } from '@/lib/db/accounts'
 import { badgeCards } from '@/lib/accounts/payment-badge'
-import { FlowFilter } from '@/components/bank/flow-filter'
 import { CARD_PAYMENT_CATEGORY, parseBankFlow, UNCATEGORIZED } from '@/lib/insights/bank-categories'
 import { asJson } from '@/lib/db/summary'
 import { getUnusualFlagMap } from '@/lib/db/unusual'
@@ -35,6 +33,8 @@ import { bankPeriodTotals, lastMonthWithData, monthHasData, type BankMonthly } f
 import { monthProgress } from '@/lib/insights/month-progress'
 import { monthName, periodLabel } from '@/lib/utils/date'
 import { withResolvedPeriod } from '@/lib/period-server'
+import { getListPrefs } from '@/lib/tables/list-prefs-server'
+import { withListPrefs } from '@/lib/tables/list-prefs'
 
 interface SearchParams {
   year?: string
@@ -45,6 +45,8 @@ interface SearchParams {
   /** in = income only, out = expenses only */
   flow?: string
   showIgnored?: string
+  /** A row to bring into view (a card page's "paid from" chip) */
+  tx?: string
 }
 
 async function getBankData(accountId: string, params: SearchParams & { year: string }) {
@@ -131,10 +133,13 @@ export default async function BankAccountPage({
 }) {
   const { accountId } = await routeParams
   // The account and the resolved period don't depend on each other
-  const [account, params] = await Promise.all([
+  const [account, resolved, listPrefs] = await Promise.all([
     getAccount(decodeURIComponent(accountId)),
     searchParams.then(withResolvedPeriod),
+    getListPrefs(),
   ])
+  // The list's remembered choices, where the URL names none
+  const params = withListPrefs(resolved, listPrefs, 'bank')
   if (!account || account.kind !== 'BANK') notFound()
 
   const year = params.year
@@ -214,10 +219,10 @@ export default async function BankAccountPage({
       />
       </div>
 
-      {/* Beside the open account, as tall as it: the net balance over the four period figures in one card */}
+      {/* Beside the open account: the net balance over the four period figures in one card */}
       {/* Phones: the transactions, or (מגמות) these figures and the charts */}
       <WalletViews enabled={hasData}>
-      <div className={cn('wallet-shell__beside flex flex-col gap-3', hasData && 'wallet-shell__beside--fit')}>
+      <div className="wallet-shell__beside flex flex-col gap-2">
         {/* Phones have the net on the open bank's face, so the card is desktop's */}
         {hasData && (
           <div className="hidden lg:contents">
@@ -251,7 +256,7 @@ export default async function BankAccountPage({
       {hasData && (
         <div data-view="trends" className="space-y-6">
           {/* Two equal halves, like the rows above and below */}
-          <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
+          <div className="wallet-charts grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
             <IncomeExpenseChart data={chartData} selectedMonth={month} accountId={account.id} flow={flow} />
             <BalanceChart data={balancePoints} analysisHref={bankCategoryAnalysisHref(account.id, period)} />
           </div>
@@ -298,6 +303,7 @@ export default async function BankAccountPage({
           fetchParams={hasMore ? fetchSp.toString() : undefined}
           unusual={unusual}
           recurring={recurring}
+          initialSort={listPrefs.sort}
           initialColumns={parseColumns((await cookies()).get(columnsCookie('bank'))?.value, 'bank')}
           expenseCategories={expenseCategories}
           incomeCategories={incomeCategories}
@@ -306,7 +312,7 @@ export default async function BankAccountPage({
           cards={cards}
           transferTargets={transferTargets}
           activeCategory={params.category}
-          flowFilter={<FlowFilter key="flow" basePath={accountPath('BANK', account.id)} params={params} current={flow} />}
+          flow={{ current: flow }}
         />
         </DataSwap>
         </div>

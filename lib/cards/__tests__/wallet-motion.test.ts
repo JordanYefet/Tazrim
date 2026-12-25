@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import {
   CARD_HEIGHT_CQW,
+  CLOSED_CARD_TOP_CQW,
+  CLOSED_POCKET_TOP_CQW,
+  POCKET_HEIGHT_CQW,
+  closedPlacements,
+  closedPocketTransform,
   MORE_ID,
   STACK_SCALE,
   OPEN_Y,
-  boxHeight,
   openOffset,
   openOffsetPx,
   placements,
@@ -17,7 +21,6 @@ import {
   stripPx,
   translateYOf,
   walletModeFor,
-  walletVars,
 } from '../wallet-motion'
 import { MOTION } from '@/lib/motion'
 
@@ -74,25 +77,10 @@ describe('placements', () => {
   })
 })
 
-describe('walletVars', () => {
-  it('gives the stack-tall box and the desktop (centred) open offset', () => {
-    expect(walletVars(3)).toEqual({ '--wallet-box-h': boxHeight({ kind: 'stack' }, 3), '--wallet-open-y-lg': openOffset(3) })
-    expect(walletVars(0)).toEqual({ '--wallet-box-h': '63.0841cqw', '--wallet-open-y-lg': '0px' })
-  })
-})
-
-describe('boxHeight and pocketTop', () => {
-  it('is the strips plus the pocket, open or stacked, so the page around the wallet never moves', () => {
-    expect(boxHeight({ kind: 'stack' }, 3)).toBe('calc(2 * max(50px, 13.7cqw) + max(44px, 12cqw) + 61cqw)')
-    expect(boxHeight({ kind: 'open', id: 'card_a' }, 3)).toBe(boxHeight({ kind: 'stack' }, 3))
-    // Only archived cards: no stack, one card's height
-    expect(boxHeight({ kind: 'open', id: 'card_a' }, 0)).toBe('63.0841cqw')
+describe('pocketTop', () => {
+  it('sits under the strips and the front card', () => {
     expect(pocketTop(3)).toBe('calc(2 * max(50px, 13.7cqw) + max(44px, 12cqw))')
-  })
-
-  it('shows the top of a single card above the pocket', () => {
     expect(pocketTop(1)).toBe('calc(max(44px, 12cqw))')
-    expect(boxHeight({ kind: 'stack' }, 1)).toBe('calc(max(44px, 12cqw) + 61cqw)')
   })
 })
 
@@ -229,5 +217,19 @@ describe('springSamples (keyframes Safari can run on the compositor)', () => {
 
   it('lands on the page beat like the easing', () => {
     expect(Math.abs(springSamples(0.92, springResponseFor(MOTION.page, 0.92)).duration - MOTION.page)).toBeLessThanOrEqual(25)
+  })
+})
+
+describe('the closed wallet (ENG-178)', () => {
+  it('keeps every card inside the pocket, clear of its top and bottom edges, in a box one card tall', () => {
+    expect(CLOSED_CARD_TOP_CQW).toBeGreaterThan(CLOSED_POCKET_TOP_CQW)
+    // More than a pixel or two, so nothing shows under the leather
+    expect(CLOSED_CARD_TOP_CQW + CARD_HEIGHT_CQW * STACK_SCALE).toBeLessThan(CLOSED_POCKET_TOP_CQW + POCKET_HEIGHT_CQW - 1)
+    expect(CLOSED_POCKET_TOP_CQW + POCKET_HEIGHT_CQW).toBeCloseTo(CARD_HEIGHT_CQW, 6)
+    const open = placements({ kind: 'stack' }, [{ id: 'a', archived: false }, { id: 'b', archived: false }], ['a', 'b'])
+    const closed = closedPlacements(open, ['a', 'b'])
+    expect(closed.get('a')!.transform).toBe(closed.get('b')!.transform)
+    expect(closed.get('b')!.front).toBe(true)
+    expect(closedPocketTransform(2)).toContain(`${CLOSED_POCKET_TOP_CQW}cqw`)
   })
 })

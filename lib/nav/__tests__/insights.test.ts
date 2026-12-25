@@ -23,9 +23,9 @@ describe('insights tab', () => {
   it('trusts only a stored page, else the default', () => {
     expect(parseInsightsChoice('/recurring')).toBe('/recurring')
     expect(parseInsightsChoice('/analysis')).toBe('/analysis')
-    expect(parseInsightsChoice('/settings')).toBe('/projection')
-    expect(parseInsightsChoice('')).toBe('/projection')
-    expect(parseInsightsChoice(null)).toBe('/projection')
-    expect(parseInsightsChoice(undefined)).toBe('/projection')
+    expect(parseInsightsChoice('/settings')).toBe('/recurring')
+    expect(parseInsightsChoice('')).toBe('/recurring')
+    expect(parseInsightsChoice(null)).toBe('/recurring')
+    expect(parseInsightsChoice(undefined)).toBe('/recurring')
   })
 })

@@ -3,28 +3,27 @@
 import { startTransition, useRef, useState, type ReactNode } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { formatDate } from '@/lib/utils/date'
-import { formatCurrency, formatCurrencyWhole } from '@/lib/utils/currency'
+import { formatCurrency } from '@/lib/utils/currency'
 import { X, EyeOff, Eye } from 'lucide-react'
-import { cn } from '@/lib/utils/cn'
 import { UnusualBadge } from '@/components/insights/unusual-badge'
 import type { UnusualFlag } from '@/lib/insights/unusual'
 import { accountPath } from '@/lib/accounts/routes'
 import { MarkRecurringButton } from '@/components/recurring/mark-recurring'
 import type { RowSeries } from '@/lib/insights/recurring-overrides'
-import { ColumnPicker } from '@/components/ui/column-picker'
-import { useColumnMotion } from '@/hooks/use-column-motion'
-import { useExit } from '@/hooks/use-exit'
 import { useRiseIn } from '@/hooks/use-rise-in'
-import { CARD_COLUMNS, columnsLine, type CardColumn } from '@/lib/tables/columns'
-import { CategoryPicker, CategoryPill, CONTAINS_SCOPE, containsScope } from '@/components/categories/category-picker'
+import { columnsLine, type CardColumn } from '@/lib/tables/columns'
+import { CategoryPicker, CONTAINS_SCOPE, containsScope } from '@/components/categories/category-picker'
 import { suggestKeyword } from '@/lib/insights/keyword-rules'
-import { BulkCategoryBar } from '@/components/categories/bulk-category-bar'
-import { AccountTag, tableScope, type TableAccount } from '@/components/accounts/account-tag'
-import { PhoneTransactionRows, PhoneRowActions, dayKey } from '@/components/transactions/phone-rows'
+import { tableScope, type TableAccount } from '@/components/accounts/account-tag'
+import { PhoneRowActions, dayKey } from '@/components/transactions/phone-rows'
+import { DayGroupedRows } from '@/components/transactions/day-grouped-rows'
+import { ListFilterMenu } from '@/components/transactions/list-filter-menu'
+import { DEFAULT_ROW_SORT, type RowSort } from '@/lib/tables/row-sort'
 import { useOptimisticRows } from '@/hooks/use-optimistic-rows'
 import { cardChangeHits, idsChange, type CardScope } from '@/lib/tables/category-change'
 import type { SearchResult } from '@/lib/search/query'
 import { MoneyText } from '@/components/ui/money-text'
+import { categoryColorOf } from '@/lib/utils/category-colors'
 
 interface CCTx {
   id: string
@@ -46,32 +45,6 @@ interface CCTx {
   ignored: boolean
 }
 
-const LABEL = Object.fromEntries(CARD_COLUMNS.map(c => [c.key, c.label])) as Record<CardColumn, string>
-const CARD_KEYS = CARD_COLUMNS.map(c => c.key)
-const TH = 'text-start py-2.5 px-4 font-medium text-xs text-muted-foreground'
-
-/** An optional column's cell (lib/tables/columns.ts) */
-function optionalCell(tx: CCTx, key: CardColumn) {
-  switch (key) {
-    case 'chargedCurrency':
-      return tx.chargedCurrency || '₪'
-    case 'originalAmount':
-      return (
-        <span data-money className="tabular-nums" dir="ltr">
-          {tx.originalAmount} {tx.originalCurrency}
-        </span>
-      )
-    case 'reference':
-      return tx.reference ? <span className="tabular-nums" dir="ltr">{tx.reference}</span> : null
-    case 'cardLastFour':
-      return tx.cardLastFour ? <span className="tabular-nums" dir="ltr">{tx.cardLastFour}</span> : null
-    case 'transactionType':
-      return tx.transactionType || null
-    case 'notes':
-      return tx.notes || null
-  }
-}
-
 interface Category { id: string; name: string }
 
 export function CardTransactionsTable({
@@ -86,6 +59,7 @@ export function CardTransactionsTable({
   unusual = {},
   recurring = {},
   initialColumns = [],
+  initialSort = DEFAULT_ROW_SORT,
   categoryColors = {},
 }: (
   | {
@@ -111,11 +85,14 @@ export function CardTransactionsTable({
   recurring?: Record<string, RowSeries>
   /** Optional columns to show (the page reads the cookie, lib/tables/columns.ts) */
   initialColumns?: string[]
+  /** The remembered order (lib/tables/list-prefs.ts) */
+  initialSort?: RowSort
   /** Each category's chart colour, for its dot in the row and the picker */
   categoryColors?: Record<string, string>
 }) {
   const [columns, setColumns] = useState(initialColumns as CardColumn[])
-  const { shown: shownColumns, cellClass: columnClass } = useColumnMotion(CARD_KEYS, columns)
+  // The list's order (ENG-168): by date, grouped by day, unless the sort button picks amount or name
+  const [sort, setSort] = useState<RowSort>(initialSort)
   // The row whose category window is open
   const [picking, setPicking] = useState<string | null>(null)
   // A row's category, when it is one of yours (an unmapped issuer category is none)
@@ -132,7 +109,6 @@ export function CardTransactionsTable({
   const [hasMore, setHasMore] = useState(initialHasMore ?? false)
   const [loadingMore, setLoadingMore] = useState(false)
   // Charges ticked for one category at once; the page remounts the table on a new data set, which clears it
-  const [selected, setSelected] = useState<Set<string>>(new Set())
   const [categoryError, setCategoryError] = useState<string | null>(null)
   const activeMerchant = params.get('merchant')
   const pagePath = accountPath('CREDIT_CARD', accountId)
@@ -208,72 +184,8 @@ export function CardTransactionsTable({
     })
   }
 
-  const selectableRows = transactions.filter(t => !t.ignored)
-  const allSelected = selectableRows.length > 0 && selectableRows.every(t => selected.has(t.id))
-
-  function toggleSelected(id: string) {
-    setSelected(prev => {
-      const next = new Set(prev)
-      if (!next.delete(id)) next.add(id)
-      return next
-    })
-  }
-
-  function toggleAll() {
-    setSelected(allSelected ? new Set() : new Set(selectableRows.map(t => t.id)))
-  }
-
-  /**
-   * Every ticked charge gets the category as its own choice (no merchant rule), shown at
-   * once; the selection clears. Each card's charges go through that card, so on /cards one
-   * save per card ticked. A card that fails puts its charges back and ticks them again,
-   * with the error; cards saved before it keep the category.
-   */
-  async function saveBulkCategory(category: string | null) {
-    if (category === null) return
-    const byCard = new Map<string, string[]>()
-    for (const t of transactions) {
-      if (selected.has(t.id)) byCard.set(cardOf(t), [...(byCard.get(cardOf(t)) ?? []), t.id])
-    }
-    const patch = (t: CCTx): CCTx => ({ ...t, categoryOverride: category })
-    setSelected(new Set())
-    startTransition(async () => {
-      show(idsChange([...byCard.values()].flat(), patch))
-      const changed = new Set<string>()
-      const unsaved = new Set<string>()
-      let error: string | null = null
-      for (const [cardId, ids] of byCard) {
-        if (error) {
-          for (const id of ids) unsaved.add(id)
-          continue
-        }
-        let res: Response | null = null
-        try {
-          res = await fetch(`${api(cardId)}/bulk-category`, {
-            method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ ids, category }),
-          })
-        } catch {}
-        if (!res?.ok) {
-          error = await failure(res)
-          for (const id of ids) unsaved.add(id)
-          continue
-        }
-        for (const id of (await res.json() as { updatedIds: string[] }).updatedIds) changed.add(id)
-      }
-      startTransition(() => {
-        setCategoryError(error)
-        if (changed.size) setTransactions(prev => prev.map(t => (changed.has(t.id) ? patch(t) : t)))
-        if (unsaved.size) setSelected(unsaved)
-      })
-      if (changed.size) router.refresh()
-    })
-  }
 
   async function toggleIgnored(tx: CCTx) {
-    // A hidden charge takes no category, so it leaves the selection
-    if (!tx.ignored) setSelected(prev => (prev.has(tx.id) ? new Set([...prev].filter(id => id !== tx.id)) : prev))
     const ignored = !tx.ignored
     await fetch(`${api(cardOf(tx))}/${tx.id}`, {
       method: 'PATCH',
@@ -305,16 +217,6 @@ export function CardTransactionsTable({
     router.push(`${pagePath}?${sp.toString()}`, { scroll: false })
   }
 
-  function toggleShowIgnored() {
-    const sp = new URLSearchParams(params.toString())
-    if (showIgnored) {
-      sp.delete('showIgnored')
-    } else {
-      sp.set('showIgnored', 'true')
-    }
-    router.push(`${pagePath}?${sp.toString()}`, { scroll: false })
-  }
-
   const hasFilter = activeMerchant || activeCategory
 
   // The phone rows (components/transactions/phone-rows.tsx): the same charges as search results.
@@ -335,16 +237,10 @@ export function CardTransactionsTable({
     recurringLabel: recurring[tx.id]?.manual ? recurring[tx.id].name : undefined,
   }))
   const txById = new Map(transactions.map(t => [t.id, t]))
-  // The bulk bar eases out when the last tick goes, with the figures it showed
-  const bulk = useExit(
-    selected.size > 0
-      ? { count: selected.size, total: transactions.filter(t => selected.has(t.id)).reduce((sum, t) => sum + t.chargedAmount, 0) }
-      : null
-  )
 
   return (
     <div className="space-y-3">
-      {/* Toolbar: the active filters at the start, "עמודות" and "הצג מוסתרים" always at the end */}
+      {/* Toolbar: the active filters at the start, the one filter button at the end (as the iPhone app's) */}
       <div className="flex items-center justify-between flex-wrap gap-2">
         {hasFilter ? (
           <div className="flex items-center gap-2 text-sm flex-wrap">
@@ -367,54 +263,42 @@ export function CardTransactionsTable({
             )}
           </div>
         ) : <div />}
-        <div className="ms-auto flex items-center gap-3">
-          {/* Desktop: columns of the table; phones: a line under every row */}
-          <ColumnPicker kind="card" shown={columns} onChange={next => setColumns(next as CardColumn[])} />
-          {/* 44px tall (the padding, taken back by the margin so the toolbar keeps its height), not wider than its text */}
-          <label className="-my-3 flex min-h-11 items-center gap-2 py-3 text-sm text-muted-foreground cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={!!showIgnored}
-              onChange={toggleShowIgnored}
-              className="accent-primary w-3.5 h-3.5"
-            />
-            הצג מוסתרים
-          </label>
+        <div className="ms-auto">
+          <ListFilterMenu
+            showIgnored={!!showIgnored}
+            sort={sort}
+            onSort={setSort}
+            columns={{ kind: 'card', shown: columns, onChange: next => setColumns(next as CardColumn[]) }}
+          />
         </div>
       </div>
 
       {categoryError && <p role="alert" className="text-sm text-destructive">{categoryError}</p>}
 
-      {bulk.item && (
-        <BulkCategoryBar
-          count={bulk.item.count}
-          kind="expense"
-          context="חיובים בכרטיס"
-          amount={formatCurrencyWhole(bulk.item.total)}
-          categories={categories.map(c => ({ name: c.name, color: categoryColors[c.name] }))}
-          onApply={saveBulkCategory}
-          onClear={() => setSelected(new Set())}
-          leaving={bulk.leaving}
-        />
-      )}
 
       {/* Table; data-swap: it eases in when the page swaps the rows (components/ui/data-swap.tsx) */}
-      <div ref={tableRef} data-swap className="rounded-xl surface overflow-hidden">
-        <PhoneTransactionRows
+      <div ref={tableRef} data-swap>
+        <DayGroupedRows
           rows={phoneRows}
-          selected={selected}
-          canSelect={r => !txById.get(r.id)!.ignored}
-          onToggle={toggleSelected}
+          sort={sort}
           onOpen={r => setPicking(r.id)}
           showAccount={scope.several}
-          categoryColor={r => (r.category ? categoryColors[r.category] : undefined)}
+          categoryColor={r => (r.category ? (categoryColors[r.category] ?? categoryColorOf(r.category)) : undefined)}
           amountNote={r => {
             const tx = txById.get(r.id)!
             return !tx.ignored && tx.originalCurrency !== '₪' && !columns.includes('originalAmount')
               ? `${tx.originalAmount} ${tx.originalCurrency}`
               : undefined
           }}
-          // "עמודות" on phones: the picked ones as a line under every row
+          // The billing date beside the purchase date the rows are grouped by, on wide screens
+          sideNote={r => `חיוב ${formatDate(txById.get(r.id)!.billingDate)}`}
+          meta={r => {
+            const tx = txById.get(r.id)!
+            return !tx.ignored && unusual[tx.id]?.length
+              ? unusual[tx.id].map(f => <UnusualBadge key={f.reason} flag={f} className="align-middle" />)
+              : null
+          }}
+          // "עמודות": the picked ones as a line under every row
           extra={
             columns.length
               ? r => {
@@ -430,169 +314,30 @@ export function CardTransactionsTable({
                 }
               : undefined
           }
+          actions={r => {
+            const tx = txById.get(r.id)!
+            return (
+              <>
+                {/* Mark as recurring (ENG-71): expenses only; other rows keep its place */}
+                {!tx.ignored && tx.chargedAmount > 0 ? (
+                  <MarkRecurringButton source="card" transactionId={tx.id} seriesName={recurring[tx.id]?.name} className="align-middle" />
+                ) : (
+                  <span aria-hidden className="inline-block h-7 w-7" />
+                )}
+                <button
+                  onClick={() => toggleIgnored(tx)}
+                  aria-label={tx.ignored ? 'בטל התעלמות' : 'התעלם מעסקה'}
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:bg-muted"
+                >
+                  {tx.ignored ? <Eye className="h-3.5 w-3.5 text-primary" /> : <EyeOff className="h-3.5 w-3.5 text-muted-foreground" />}
+                </button>
+              </>
+            )
+          }}
         />
         {transactions.length === 0 && (
-          <p className="text-center py-10 text-muted-foreground text-sm md:hidden">אין עסקאות לתקופה זו</p>
+          <p className="text-center py-10 text-muted-foreground text-sm">אין עסקאות לתקופה זו</p>
         )}
-        <div className="hidden overflow-x-auto md:block">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b bg-muted/50">
-                <th className="w-0 py-2.5 ps-4 pe-0">
-                  <label className="-m-3.5 inline-flex p-3.5 align-middle">
-                    <input
-                      type="checkbox"
-                      aria-label="בחירת כל העסקאות שנטענו"
-                      checked={allSelected}
-                      ref={el => { if (el) el.indeterminate = selected.size > 0 && !allSelected }}
-                      disabled={selectableRows.length === 0}
-                      onChange={toggleAll}
-                      className="accent-primary h-4 w-4 cursor-pointer disabled:cursor-default"
-                    />
-                  </label>
-                </th>
-                {/* Billing date first: rows belong to the month they are billed in (ENG-46) */}
-                {[
-                  'תאריך חיוב',
-                  'תאריך עסקה',
-                  'שם בית עסק',
-                  ...(scope.several ? ['כרטיס'] : []),
-                  'קטגוריה',
-                  'סכום חיוב',
-                ].map((h, i) => (
-                  <th key={i} className={TH}>{h}</th>
-                ))}
-                {/* Optional columns slide in and fade out as they're picked (useColumnMotion) */}
-                {shownColumns.map(c => (
-                  <th key={c} className={cn(TH, columnClass(c))}>{LABEL[c]}</th>
-                ))}
-                <th className={TH}><span className="sr-only">פעולות</span></th>
-              </tr>
-            </thead>
-            <tbody>
-              {transactions.map(tx => (
-                <tr
-                  key={tx.id}
-                  data-row-id={tx.id}
-                  className={cn(
-                    'border-b transition-colors hover:bg-muted/30',
-                    tx.ignored && 'opacity-40',
-                    selected.has(tx.id) && 'bg-primary/5'
-                  )}
-                >
-                  <td className="w-0 py-2.5 ps-4 pe-0">
-                    {/* The padding widens the tap target past the small box, for phones */}
-                    <label className="-m-3.5 inline-flex p-3.5 align-middle">
-                      <input
-                        type="checkbox"
-                        aria-label={`בחירת ${tx.merchantName}`}
-                        checked={selected.has(tx.id)}
-                        disabled={tx.ignored}
-                        onChange={() => toggleSelected(tx.id)}
-                        className="accent-primary h-4 w-4 cursor-pointer disabled:cursor-default disabled:opacity-30"
-                      />
-                    </label>
-                  </td>
-                  <td className="py-2.5 px-4 whitespace-nowrap text-xs tabular-nums">{formatDate(tx.billingDate)}</td>
-                  <td className="py-2.5 px-4 whitespace-nowrap text-muted-foreground text-xs tabular-nums">{formatDate(tx.transactionDate)}</td>
-                  <td className="py-2.5 px-4 min-w-[160px]">
-                    {tx.ignored ? (
-                      <span className="line-through text-muted-foreground">{tx.merchantName}</span>
-                    ) : (
-                      <span
-                        className="cursor-pointer hover:text-primary transition-colors"
-                        onClick={() => filterMerchant(tx.merchantName)}
-                      >
-                        {tx.merchantName}
-                      </span>
-                    )}
-                    {!tx.ignored && unusual[tx.id]?.map(f => (
-                      <UnusualBadge key={f.reason} flag={f} className="ms-1.5 align-middle" />
-                    ))}
-                    {/* Manual recurring series: its name as a label that opens the sheet (ENG-71).
-                        Phones get the mark action here too, so it needs no sideways scroll. */}
-                    {!tx.ignored && recurring[tx.id]?.manual ? (
-                      <MarkRecurringButton variant="label" source="card" transactionId={tx.id} seriesName={recurring[tx.id].name} className="ms-1.5" />
-                    ) : (
-                      !tx.ignored && tx.chargedAmount > 0 && (
-                        <MarkRecurringButton source="card" transactionId={tx.id} seriesName={recurring[tx.id]?.name} className="ms-1 align-middle sm:hidden" />
-                      )
-                    )}
-                  </td>
-                  {scope.several && (
-                    <td className="py-2.5 px-4">
-                      <AccountTag account={scope.byId.get(cardOf(tx))} />
-                    </td>
-                  )}
-                  <td className="py-2.5 px-4 min-w-[140px]">
-                    {tx.ignored ? (
-                      <span className="line-through text-muted-foreground text-xs">
-                        {tx.categoryOverride ?? tx.category}
-                      </span>
-                    ) : (
-                      <CategoryPill
-                        name={known(tx)}
-                        color={known(tx) ? categoryColors[known(tx)!] : undefined}
-                        sourceName={known(tx) ? undefined : tx.categoryOverride ?? tx.category}
-                        onClick={() => setPicking(tx.id)}
-                      />
-                    )}
-                  </td>
-                  <td className="py-2.5 px-4 whitespace-nowrap">
-                    <span data-money data-flow={tx.ignored ? undefined : 'out'} className={cn(
-                      'tabular-nums font-medium',
-                      tx.ignored ? 'line-through text-muted-foreground' : 'text-[hsl(var(--expense))]'
-                    )}>
-                      {formatCurrency(tx.chargedAmount)}
-                    </span>
-                    {!tx.ignored && tx.originalCurrency !== '₪' && !columns.includes('originalAmount') && (
-                      <span data-money className="text-xs text-muted-foreground me-1.5">
-                        ({tx.originalAmount} {tx.originalCurrency})
-                      </span>
-                    )}
-                  </td>
-                  {shownColumns.map(c => (
-                    <td
-                      key={c}
-                      className={cn(
-                        'py-2.5 px-4 text-xs text-muted-foreground',
-                        columnClass(c),
-                        c === 'notes' ? 'min-w-[140px]' : 'whitespace-nowrap',
-                        tx.ignored && 'line-through'
-                      )}
-                    >
-                      {optionalCell(tx, c)}
-                    </td>
-                  ))}
-                  <td className="py-2.5 px-4 text-center whitespace-nowrap">
-                    {/* Mark as recurring (ENG-71): expenses only. Other rows keep its place empty,
-                        so the hide button sits in the same spot on every row */}
-                    {!tx.ignored && tx.chargedAmount > 0 ? (
-                      <MarkRecurringButton source="card" transactionId={tx.id} seriesName={recurring[tx.id]?.name} className="me-0.5 align-middle max-sm:hidden" />
-                    ) : (
-                      <span aria-hidden className="me-0.5 inline-block h-7 w-7 align-middle max-sm:hidden" />
-                    )}
-                    <button
-                      onClick={() => toggleIgnored(tx)}
-                      aria-label={tx.ignored ? 'בטל התעלמות' : 'התעלם מעסקה'}
-                      // The 22px button's hit area: 44px tall, and sideways only into its own cell's end padding
-                      // (never into the recurring button before it)
-                      className="relative p-1 rounded-md hover:bg-muted transition-colors align-middle before:absolute before:-inset-y-[11px] before:start-0 before:-end-4 before:content-['']"
-                    >
-                      {tx.ignored
-                        ? <Eye className="h-3.5 w-3.5 text-primary" />
-                        : <EyeOff className="h-3.5 w-3.5 text-muted-foreground" />
-                      }
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {transactions.length === 0 && (
-            <p className="text-center py-10 text-muted-foreground text-sm">אין עסקאות לתקופה זו</p>
-          )}
-        </div>
       </div>
 
       {hasMore && (
@@ -661,7 +406,7 @@ function CardCategoryWindow({ tx, categories, colors, onClose, onSave, onFilterM
       detail={shown?.notes || undefined}
       amount={shown ? formatCurrency(shown.chargedAmount) : ''}
       amountTone="expense"
-      categories={categories.map(c => ({ name: c.name, color: colors[c.name] }))}
+      categories={categories.map(c => ({ name: c.name, color: colors[c.name] ?? categoryColorOf(c.name) }))}
       createKind="EXPENSE"
       bodyDisabled={!!shown?.ignored}
       merchantYear={shown ? { source: 'card', id: shown.id, year: new Date(shown.billingDate).getFullYear() } : undefined}

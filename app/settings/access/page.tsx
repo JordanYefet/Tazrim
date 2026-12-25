@@ -11,5 +11,9 @@ export const metadata: Metadata = { title: 'אנשים וכספת · הגדרו�
 export default async function AccessTab({ searchParams }: { searchParams: Promise<{ recovered?: string; open?: string }> }) {
   if (!settingsMode().auth) redirect('/settings/general')
   const { recovered, open } = await searchParams
-  return <AccessGroup recovered={recovered === '1'} open={open === 'device' || open === 'password' ? open : undefined} />
+  return (
+    <div className="settings-arrive space-y-10">
+      <AccessGroup recovered={recovered === '1'} open={open === 'device' || open === 'password' ? open : undefined} />
+    </div>
+  )
 }

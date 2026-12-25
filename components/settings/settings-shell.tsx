@@ -18,19 +18,48 @@ const EASE = 'cubic-bezier(0.23, 1, 0.32, 1)'
 /** Navigation that has not arrived by now: the old content comes back rather than leave the page empty */
 const GIVE_UP_MS = 700
 
-/** Put the section an anchor names at the top (below the sticky header: html's scroll-padding) and pulse it */
+/** How long an anchor waits for its section, and is kept in place while the sections above it come in */
+const SETTLE_MS = 15_000
+let stopReveal: (() => void) | null = null
+
+/**
+ * Put the section an anchor names at the top (below the sticky header: html's scroll-padding) and pulse it.
+ * The tab's sections can still be on their way (Suspense): it waits for the section, then holds it in place
+ * as the ones above it change height, until the user scrolls, presses or types.
+ */
 function reveal(hash: string) {
+  stopReveal?.()
   let id = hash.replace(/^#/, '')
   try {
     id = decodeURIComponent(id)
   } catch {}
-  const el = id ? document.getElementById(id) : null
-  if (!el) return
-  el.scrollIntoView({ block: 'start', behavior: 'instant' })
-  el.removeAttribute('data-flash')
-  void el.offsetWidth
-  el.setAttribute('data-flash', '')
-  el.addEventListener('animationend', () => el.removeAttribute('data-flash'), { once: true })
+  const panel = document.getElementById('settings-panel')
+  if (!id || !panel) return
+  let pulsed = false
+  const place = () => {
+    const el = document.getElementById(id)
+    if (!el) return
+    el.scrollIntoView({ block: 'start', behavior: 'instant' })
+    if (pulsed) return
+    pulsed = true
+    el.removeAttribute('data-flash')
+    void el.offsetWidth
+    el.setAttribute('data-flash', '')
+    el.addEventListener('animationend', () => el.removeAttribute('data-flash'), { once: true })
+  }
+  place()
+  const resized = new ResizeObserver(place)
+  resized.observe(panel)
+  const timer = window.setTimeout(() => stop(), SETTLE_MS)
+  const inputs = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const
+  const stop = () => {
+    resized.disconnect()
+    window.clearTimeout(timer)
+    for (const t of inputs) window.removeEventListener(t, stop)
+    if (stopReveal === stop) stopReveal = null
+  }
+  for (const t of inputs) window.addEventListener(t, stop, { passive: true })
+  stopReveal = stop
 }
 
 /**
@@ -118,6 +147,7 @@ export function SettingsShell({ tabs, dotOn, children }: { tabs: SettingsTabDef[
       router.replace(`/settings/${owner}${window.location.search}${hash}`)
       return
     }
+    stopReveal?.()
     if (!el) return
     el.getAnimations().forEach(a => a.cancel())
     if (!before || before.path === pathname) {
@@ -142,7 +172,10 @@ export function SettingsShell({ tabs, dotOn, children }: { tabs: SettingsTabDef[
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pathname])
 
-  useEffect(() => () => endLeave(), [endLeave])
+  useEffect(() => () => {
+    endLeave()
+    stopReveal?.()
+  }, [endLeave])
 
   // A link to a section of the tab you are on (#phones from inside the network section): the router
   // scrolls there; this adds the pulse, once it has

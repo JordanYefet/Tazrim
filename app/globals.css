@@ -38,6 +38,7 @@
     --motion-fast: 240ms;
     --motion-base: 380ms;
     --motion-page: 600ms;
+    --motion-page-return: 250ms;
     --ease-ui: cubic-bezier(0.23, 1, 0.32, 1);
     --ease-spring: cubic-bezier(0.32, 0.72, 0, 1);
 
@@ -77,6 +78,17 @@
     --category-8: var(--chart-8);
     --category-9: var(--chart-9);
     --category-10: var(--chart-10);
+    /* Slots 11-20 (ENG-167, a fixed colour per category): more hues so 26 starting categories need few repeats */
+    --category-11: #4a63d1;
+    --category-12: #c99a1e;
+    --category-13: #b0479e;
+    --category-14: #8d6e4a;
+    --category-15: #e0577a;
+    --category-16: #1f7f9a;
+    --category-17: #6b5bd6;
+    --category-18: #8f9a22;
+    --category-19: #c24f2a;
+    --category-20: #0e9f6e;
   }
 
   .dark {
@@ -133,6 +145,16 @@
     --category-8: #d77bb2;
     --category-9: #81af50;
     --category-10: #3bb0c0;
+    --category-11: #7f93ea;
+    --category-12: #d6b04e;
+    --category-13: #cf74bd;
+    --category-14: #b8977a;
+    --category-15: #ec8399;
+    --category-16: #45adc6;
+    --category-17: #9488ea;
+    --category-18: #b2bd4e;
+    --category-19: #e0805c;
+    --category-20: #3fc191;
   }
 }
 
@@ -808,6 +830,10 @@ html {
    .page-in on the page's wrapper: its children except the h1 / header ease in.
    The wallet pages (/cards, /banks) do the same with __beside / __rest. */
 .page-in > :not(h1, header) { animation: page-in var(--motion-page) var(--ease-ui) backwards; }
+/* Back at a section already shown (components/layout/page-return.tsx, ENG-173): the same rise, much shorter */
+[data-page-return] .page-in > :not(h1, header),
+[data-page-return] .wallet-shell__beside,
+[data-page-return] .wallet-shell__rest { animation-duration: var(--motion-page-return); }
 @keyframes page-in { from { opacity: 0; transform: translateY(6px); } }
 @media (prefers-reduced-motion: reduce) {
   .page-in > :not(h1, header) { animation: none; }
@@ -1260,7 +1286,9 @@ select:not(:focus) {
      phone   head / wallet / beside / rest, one column
      lg      head spans both columns; wallet | beside in equal halves; rest spans
    The wallet keeps its own width (23rem at most), centred in its half; the
-   beside half is as tall as the wallet (its content stretches to fill it).
+   beside half is as tall as the row (its content stretches to fill it). The
+   wallet rests closed, one card tall, so the row is the taller of that card and
+   the figures beside it (ENG-179).
    The wallet column is the card's width in both modes, so moving a card
    is a pure translate. Pages render <div class="contents"> with the
    wallet-shell__head / __beside / __rest blocks. */
@@ -1307,9 +1335,6 @@ select:not(:focus) {
   .wallet-shell__wallet { grid-column: 1; grid-row: 2; }
   .wallet-shell__beside { grid-column: 2; grid-row: 2; }
   .wallet-shell__rest { grid-column: 1 / -1; grid-row: 3; }
-  /* The bank pages: the figures take the wallet's height and never make the row
-     taller (no contribution to the row; stretched to it), so the halves end level */
-  .wallet-shell__beside--fit { height: 0; min-height: 100%; }
 }
 /* A page's own content eases in when it arrives (the wallet is already there),
    the same entrance as every other page (.page-in) */
@@ -1318,23 +1343,13 @@ select:not(:focus) {
 /* Between a tap on an account (or the stack) and its page, the numbers on screen
    spin or fade as on a period change (main[data-pending], at the end of this file) */
 
-/* The wallet: cards are absolutely placed in a box whose height follows the
-   mode. Positions are CSS (container units) so the server render is already
+/* The wallet: cards are absolutely placed in a box one card tall. Positions are CSS (container units) so the server render is already
    right; card-wallet.tsx animates between them with WAAPI. Card height is
    63.08% of the width (85.6 × 54); a stack strip is max(52px, 17cqw). */
 .wallet { container-type: inline-size; --wallet-open-y: 0px; }
-/* The box is the stack's height (--wallet-box-h, set by the wallet). On a phone an
-   open card goes to the top and the box is that card's height, so there is no empty
-   band above and below it; the page under the wallet slides up with the card
-   (card-wallet.tsx). A desktop keeps the stack's height and centres the open card,
-   so the figures beside the wallet never move (lib/cards/wallet-motion.ts, OPEN_Y). */
-.wallet__box { position: relative; height: var(--wallet-box-h); }
-@media (max-width: 1023.98px) {
-  .wallet[data-mode='open'] .wallet__box { height: 63.0841cqw; }
-}
-@media (min-width: 1024px) {
-  .wallet { --wallet-open-y: var(--wallet-open-y-lg); }
-}
+/* The box is always one card tall: the closed wallet, an open card and the page under them keep
+   their places. The open stack is taller and lies over the page (end of this file). */
+.wallet__box { position: relative; height: 63.0841cqw; }
 .wallet-card {
   position: absolute;
   inset: 0 0 auto;
@@ -1408,13 +1423,13 @@ select:not(:focus) {
   position: absolute;
   inset: 0;
   filter:
-    drop-shadow(0 -6px 9px rgb(40 16 2 / 0.32))
-    drop-shadow(0 16px 22px rgb(60 30 10 / 0.28));
+    drop-shadow(0 -1px 2px rgb(40 16 2 / 0.2))
+    drop-shadow(0 5px 9px rgb(40 24 12 / 0.16));
 }
 .dark .wallet-pocket__shape {
   filter:
-    drop-shadow(0 -6px 10px rgb(0 0 0 / 0.5))
-    drop-shadow(0 18px 26px rgb(0 0 0 / 0.55));
+    drop-shadow(0 -1px 3px rgb(0 0 0 / 0.4))
+    drop-shadow(0 6px 12px rgb(0 0 0 / 0.4));
 }
 .wallet-pocket__content {
   position: relative;
@@ -1541,13 +1556,13 @@ select:not(:focus) {
 .wallet[data-kind='banks'] .acct-bank__bank { flex-shrink: 0; }
 .wallet[data-kind='banks'] .wallet-pocket__shape {
   filter:
-    drop-shadow(0 -6px 9px rgb(8 16 32 / 0.34))
-    drop-shadow(0 16px 22px rgb(10 20 40 / 0.3));
+    drop-shadow(0 -1px 2px rgb(8 16 32 / 0.22))
+    drop-shadow(0 5px 9px rgb(10 20 40 / 0.16));
 }
 .dark .wallet[data-kind='banks'] .wallet-pocket__shape {
   filter:
-    drop-shadow(0 -6px 10px rgb(0 0 0 / 0.5))
-    drop-shadow(0 18px 26px rgb(0 0 0 / 0.55));
+    drop-shadow(0 -1px 3px rgb(0 0 0 / 0.4))
+    drop-shadow(0 6px 12px rgb(0 0 0 / 0.4));
 }
 .wallet[data-kind='banks'] .wallet-pocket__leather {
   background:
@@ -2433,4 +2448,85 @@ html[data-a11y*='text-'] dl a > dt { flex-basis: 7rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   .log-console * { transition: none !important; animation: none !important; }
+}
+
+/* The lists' day headers (components/transactions/day-grouped-rows.tsx, ENG-169) ease in when the list returns to
+   date order after a sort by amount or name */
+.day-header { animation: page-in var(--motion-base) var(--ease-ui) backwards; }
+@media (prefers-reduced-motion: reduce) {
+  .day-header { animation: none; }
+}
+
+/* The closed wallet (ENG-178, on desktop too since ENG-179; card-wallet.tsx): one card tall, every card inside the
+   pocket; no lift on hover */
+.wallet[data-closed] .wallet-card .wallet-card__link:hover { transform: none; }
+.wallet[data-mode='stack'] .wallet-pocket { cursor: pointer; }
+
+/* Phones, תנועות: the charts above the list are hidden, so the list takes no gap after them (space-y-6 would
+   still give it one) and sits closer to the switch (ENG-180) */
+@media (max-width: 1023.98px) {
+  .wallet-shell [data-wallet-view='list'] .wallet-shell__rest > [data-view='trends'] + [data-view='list'] { margin-top: 0; }
+}
+
+/* The wallet always takes one card's space, open or closed, so an overview and an account's page are laid out
+   alike and nothing under it moves: the open stack reaches down over the page (as in the iPhone app), above
+   a light scrim. Its layer is constant, so a closing card never drops under the charts midway.
+   No blur on the scrim: live blur stutters on phones. */
+.wallet-shell__wallet { position: relative; z-index: 20; }
+.wallet-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  background: rgb(0 0 0 / 0.32);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--motion-base) var(--ease-ui);
+}
+.wallet-scrim[data-shown] { opacity: 1; pointer-events: auto; }
+@media (prefers-reduced-motion: reduce) {
+  .wallet-scrim { transition: none; }
+}
+
+/* The first charts on /cards, /banks and an account's page: one height on all (a card has fewer categories than
+   the whole wallet), so the bars, the ring and the table under them keep their place. A longer category list scrolls. */
+@media (min-width: 1024px) {
+  .wallet-charts { grid-auto-rows: 26rem; }
+  .wallet-charts > * { min-height: 0; }
+  .wallet-charts .category-donut__body { flex: 1; min-height: 0; }
+  .wallet-charts .category-donut__legend { max-height: 100%; justify-content: flex-start; overflow-y: auto; overscroll-behavior: contain; }
+  .wallet-charts .category-donut__legend > * { flex-shrink: 0; }
+}
+/* Half of a narrow desktop is too thin for the ring beside its list: the list goes under it */
+@media (min-width: 1024px) and (max-width: 1279.98px) {
+  .wallet-charts { grid-auto-rows: 34rem; }
+  .wallet-charts .category-donut__body { flex-direction: column; }
+  .wallet-charts .category-donut__body > :first-child { width: 10rem; height: 10rem; }
+  .wallet-charts .category-donut__legend { min-height: 0; }
+}
+
+/* In the pocket a card casts no shadow of its own: the page-sized ones (tinted, up to 64px) of every card
+   spilled out around the wallet. Fanned out, a hairline of shade parts each card from the one behind it. */
+.wallet[data-mode='stack'] .wallet-card :is(.acct-card, .acct-bank) { box-shadow: 0 -1px 3px rgb(15 23 42 / 0.14); }
+.wallet[data-closed] .wallet-card :is(.acct-card, .acct-bank, .wallet-more) { box-shadow: none; }
+/* A bank's body is white and its band ends just under the strip: in the stack the whole element takes the band's
+   colour, so no white shows at the next one's rounded corners or in the pocket's notch */
+.wallet[data-mode='stack'] .acct-bank:not([data-glass]) { background: linear-gradient(90deg, var(--face-a), var(--face-b) 52%, var(--face-c)); }
+/* Keyboard focus on a card inside the closed pocket: the ring goes around the wallet (a tucked card's own ring
+   stuck out under the leather) */
+.wallet[data-closed] .wallet-card__link:focus-visible { box-shadow: none; }
+.wallet[data-closed]:has(.wallet-card__link:focus-visible) .wallet-pocket {
+  border-radius: 26px;
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 3px;
+}
+
+/* Skeletons (components/ui/skeleton.tsx): hidden for the first 150 ms, so what arrives quickly shows no grey
+   flash; then a slow breath. Settings only: a month change keeps the page and spins its digits instead. */
+.skeleton { background: hsl(var(--foreground) / 0.09); animation: skeleton-breathe 1.8s ease-in-out infinite; }
+.skeleton-group { animation: fade-in var(--motion-base) var(--ease-ui) 150ms backwards; }
+/* What replaces a skeleton fades in where it stood */
+.settings-arrive { animation: fade-in var(--motion-base) var(--ease-ui) backwards; }
+@keyframes skeleton-breathe { 50% { opacity: 0.5; } }
+@media (prefers-reduced-motion: reduce) {
+  .skeleton, .skeleton-group, .settings-arrive { animation: none; }
 }

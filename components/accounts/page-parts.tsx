@@ -2,6 +2,7 @@ import { Suspense } from 'react'
 import Link from 'next/link'
 import { Settings2, type LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/utils/cn'
+import { formatCurrencyWhole } from '@/lib/utils/currency'
 import { settingsAccountsHref } from '@/lib/accounts/routes'
 import { AccountSwitcher } from './account-switcher'
 import { PeriodSync } from '@/components/layout/period-context'
@@ -72,6 +73,8 @@ export interface LegendItem {
   label: string
   /** Any CSS color; use a CSS var so server and client markup match */
   color: string
+  /** An amount after the label */
+  total?: number
 }
 
 /** The dashboard's chart header: title and subtitle, legend at the end. */
@@ -79,25 +82,32 @@ export function ChartHeader({
   title,
   subtitle,
   legend,
+  oneLine,
   className,
 }: {
   title: string
   subtitle?: string
   legend?: LegendItem[]
+  /** Desktop: the header never wraps (a long legend scrolls sideways), so the chart under it keeps its place */
+  oneLine?: boolean
   className?: string
 }) {
   return (
-    <div className={cn('mb-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-2', className)}>
-      <div>
+    <div className={cn('mb-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-2', oneLine && 'lg:flex-nowrap', className)}>
+      <div className={cn(oneLine && 'lg:shrink-0')}>
         <h2 className="text-base font-semibold">{title}</h2>
         {subtitle && <p className="text-sm text-muted-foreground">{subtitle}</p>}
       </div>
       {legend && legend.length > 0 && (
-        <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+        <ul className={cn('flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground', oneLine && 'lg:min-w-0 lg:flex-nowrap lg:overflow-x-auto')}>
           {legend.map(item => (
-            <li key={item.label} className="flex items-center gap-1.5">
+            <li key={item.label} className="flex items-center gap-1.5 whitespace-nowrap">
               <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: item.color }} aria-hidden />
               {item.label}
+              {/* Not between lg and xl: half a narrow desktop has no room for it beside the title */}
+              {item.total !== undefined && (
+                <span data-money className="font-medium tabular-nums text-foreground lg:max-xl:hidden">{formatCurrencyWhole(item.total)}</span>
+              )}
             </li>
           ))}
         </ul>

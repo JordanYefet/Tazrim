@@ -267,7 +267,7 @@ export function ProfileButton() {
             )}
             {has('settings') && (
               <DropdownMenu.Item asChild className={MENU_ITEM}>
-                <Link href="/settings">
+                <Link href="/settings/general">
                   <Settings className="h-4 w-4 text-muted-foreground" aria-hidden />
                   הגדרות
                 </Link>
