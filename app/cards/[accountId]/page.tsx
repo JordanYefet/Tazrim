@@ -26,6 +26,8 @@ import { categoryAnalysisHref, categoryYearHref } from '@/lib/accounts/category-
 import { categoryColorMap } from '@/lib/utils/category-colors'
 import { monthName } from '@/lib/utils/date'
 import { withResolvedPeriod } from '@/lib/period-server'
+import { getListPrefs } from '@/lib/tables/list-prefs-server'
+import { withListPrefs } from '@/lib/tables/list-prefs'
 import { getCardPaymentRow } from '@/lib/db/card-payment-row'
 import { CardPayerChip } from '@/components/cards/card-payer-chip'
 
@@ -98,10 +100,13 @@ export default async function CardAccountPage({
 }) {
   const { accountId } = await routeParams
   // The account and the resolved period don't depend on each other
-  const [account, params] = await Promise.all([
+  const [account, resolved, listPrefs] = await Promise.all([
     getAccount(decodeURIComponent(accountId)),
     searchParams.then(withResolvedPeriod),
+    getListPrefs(),
   ])
+  // The list's remembered choices, where the URL names none
+  const params = withListPrefs(resolved, listPrefs, 'card')
   if (!account || account.kind !== 'CREDIT_CARD') notFound()
 
   const year = params.year
@@ -231,6 +236,7 @@ export default async function CardAccountPage({
               fetchParams={hasMore ? fetchSp.toString() : undefined}
               unusual={unusual}
               recurring={recurring}
+              initialSort={listPrefs.sort}
               initialColumns={parseColumns((await cookies()).get(columnsCookie('card'))?.value, 'card')}
             />
           </DataSwap>

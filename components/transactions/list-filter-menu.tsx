@@ -1,20 +1,16 @@
 'use client'
 
-import { startTransition } from 'react'
-import { useRouter } from 'next/navigation'
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
 import { Check, ListFilter } from 'lucide-react'
 import { cn } from '@/lib/utils/cn'
-import { withQuery } from '@/lib/accounts/routes'
+import { useSaveListPrefs } from '@/hooks/use-save-list-prefs'
 import type { BankDirection } from '@/lib/insights/bank-categories'
 import { cookieAssignment } from '@/lib/nav/state'
 import { columnsCookie, columnsFor, formatColumns, type TableKind } from '@/lib/tables/columns'
 import { DEFAULT_ROW_SORT, ROW_SORTS, type RowSort } from '@/lib/tables/row-sort'
 
-/** A bank page's all / income / expenses (`?flow=in|out`): the page's path and params, and the side shown */
+/** A bank page's all / income / expenses: the side shown */
 export interface FlowChoice {
-  basePath: string
-  params: Record<string, string | undefined>
   current?: BankDirection
 }
 
@@ -42,39 +38,41 @@ function Tick() {
  * The list's one filter button, as the iPhone app's (TableFilterMenu): income / expenses / all on a bank page,
  * "הצג מוסתרים", the order ("מיון", ENG-168) and the optional columns ("עמודות", lib/tables/columns.ts). The icon is
  * filled while a filter or an order other than the default is on. Replaces the flow pills, the sort button, the
- * columns button and the hidden-rows box above the list.
+ * columns button and the hidden-rows box above the list. Every choice is remembered between months, accounts and
+ * pages (lib/tables/list-prefs.ts; the columns have a cookie per table kind).
  */
 export function ListFilterMenu({
   flow,
   showIgnored,
-  onToggleShowIgnored,
   sort,
   onSort,
   columns,
 }: {
   flow?: FlowChoice
   showIgnored: boolean
-  onToggleShowIgnored: () => void
   sort: RowSort
   onSort: (next: RowSort) => void
   columns: { kind: TableKind; shown: string[]; onChange: (next: string[]) => void }
 }) {
-  const router = useRouter()
+  const save = useSaveListPrefs()
   const active = !!flow?.current || showIgnored || sort !== DEFAULT_ROW_SORT
   const all = columnsFor(columns.kind)
 
   function pickFlow(value?: 'in' | 'out') {
-    if (!flow) return
     // A category belongs to one side, so it is dropped with the flow
-    const { flow: _flow, category: _category, ...rest } = flow.params
-    const href = withQuery(flow.basePath, { ...rest, ...(value ? { flow: value } : {}) })
-    startTransition(() => router.push(href, { scroll: false }))
+    save({ flow: value }, ['flow', 'category'])
+  }
+
+  function pickSort(next: RowSort) {
+    onSort(next)
+    save({ sort: next })
   }
 
   function toggleColumn(key: string, on: boolean) {
     const next = all.map(c => c.key).filter(k => (k === key ? on : columns.shown.includes(k)))
     document.cookie = cookieAssignment(columnsCookie(columns.kind), formatColumns(next))
     columns.onChange(next)
+    save({})
   }
 
   return (
@@ -109,13 +107,13 @@ export function ListFilterMenu({
               <DropdownMenu.Separator className="my-1 h-px bg-border" />
             </>
           )}
-          <DropdownMenu.CheckboxItem checked={showIgnored} onCheckedChange={onToggleShowIgnored} className={ITEM}>
+          <DropdownMenu.CheckboxItem checked={showIgnored} onCheckedChange={on => save({ showIgnored: on === true }, ['showIgnored'])} className={ITEM}>
             <Tick />
             הצג מוסתרים
           </DropdownMenu.CheckboxItem>
           <DropdownMenu.Separator className="my-1 h-px bg-border" />
           <DropdownMenu.Label className={LABEL}>מיון</DropdownMenu.Label>
-          <DropdownMenu.RadioGroup value={sort} onValueChange={v => onSort(v as RowSort)}>
+          <DropdownMenu.RadioGroup value={sort} onValueChange={v => pickSort(v as RowSort)}>
             {ROW_SORTS.map(s => (
               <DropdownMenu.RadioItem key={s.key} value={s.key} className={ITEM}>
                 <Tick />

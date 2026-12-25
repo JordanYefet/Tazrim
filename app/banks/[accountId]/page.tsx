@@ -33,6 +33,8 @@ import { bankPeriodTotals, lastMonthWithData, monthHasData, type BankMonthly } f
 import { monthProgress } from '@/lib/insights/month-progress'
 import { monthName, periodLabel } from '@/lib/utils/date'
 import { withResolvedPeriod } from '@/lib/period-server'
+import { getListPrefs } from '@/lib/tables/list-prefs-server'
+import { withListPrefs } from '@/lib/tables/list-prefs'
 
 interface SearchParams {
   year?: string
@@ -43,6 +45,8 @@ interface SearchParams {
   /** in = income only, out = expenses only */
   flow?: string
   showIgnored?: string
+  /** A row to bring into view (a card page's "paid from" chip) */
+  tx?: string
 }
 
 async function getBankData(accountId: string, params: SearchParams & { year: string }) {
@@ -129,10 +133,13 @@ export default async function BankAccountPage({
 }) {
   const { accountId } = await routeParams
   // The account and the resolved period don't depend on each other
-  const [account, params] = await Promise.all([
+  const [account, resolved, listPrefs] = await Promise.all([
     getAccount(decodeURIComponent(accountId)),
     searchParams.then(withResolvedPeriod),
+    getListPrefs(),
   ])
+  // The list's remembered choices, where the URL names none
+  const params = withListPrefs(resolved, listPrefs, 'bank')
   if (!account || account.kind !== 'BANK') notFound()
 
   const year = params.year
@@ -296,6 +303,7 @@ export default async function BankAccountPage({
           fetchParams={hasMore ? fetchSp.toString() : undefined}
           unusual={unusual}
           recurring={recurring}
+          initialSort={listPrefs.sort}
           initialColumns={parseColumns((await cookies()).get(columnsCookie('bank'))?.value, 'bank')}
           expenseCategories={expenseCategories}
           incomeCategories={incomeCategories}
@@ -304,7 +312,7 @@ export default async function BankAccountPage({
           cards={cards}
           transferTargets={transferTargets}
           activeCategory={params.category}
-          flow={{ basePath: accountPath('BANK', account.id), params, current: flow }}
+          flow={{ current: flow }}
         />
         </DataSwap>
         </div>

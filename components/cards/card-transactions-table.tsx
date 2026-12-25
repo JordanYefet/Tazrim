@@ -59,6 +59,7 @@ export function CardTransactionsTable({
   unusual = {},
   recurring = {},
   initialColumns = [],
+  initialSort = DEFAULT_ROW_SORT,
   categoryColors = {},
 }: (
   | {
@@ -84,12 +85,14 @@ export function CardTransactionsTable({
   recurring?: Record<string, RowSeries>
   /** Optional columns to show (the page reads the cookie, lib/tables/columns.ts) */
   initialColumns?: string[]
+  /** The remembered order (lib/tables/list-prefs.ts) */
+  initialSort?: RowSort
   /** Each category's chart colour, for its dot in the row and the picker */
   categoryColors?: Record<string, string>
 }) {
   const [columns, setColumns] = useState(initialColumns as CardColumn[])
   // The list's order (ENG-168): by date, grouped by day, unless the sort button picks amount or name
-  const [sort, setSort] = useState<RowSort>(DEFAULT_ROW_SORT)
+  const [sort, setSort] = useState<RowSort>(initialSort)
   // The row whose category window is open
   const [picking, setPicking] = useState<string | null>(null)
   // A row's category, when it is one of yours (an unmapped issuer category is none)
@@ -214,16 +217,6 @@ export function CardTransactionsTable({
     router.push(`${pagePath}?${sp.toString()}`, { scroll: false })
   }
 
-  function toggleShowIgnored() {
-    const sp = new URLSearchParams(params.toString())
-    if (showIgnored) {
-      sp.delete('showIgnored')
-    } else {
-      sp.set('showIgnored', 'true')
-    }
-    router.push(`${pagePath}?${sp.toString()}`, { scroll: false })
-  }
-
   const hasFilter = activeMerchant || activeCategory
 
   // The phone rows (components/transactions/phone-rows.tsx): the same charges as search results.
@@ -273,7 +266,6 @@ export function CardTransactionsTable({
         <div className="ms-auto">
           <ListFilterMenu
             showIgnored={!!showIgnored}
-            onToggleShowIgnored={toggleShowIgnored}
             sort={sort}
             onSort={setSort}
             columns={{ kind: 'card', shown: columns, onChange: next => setColumns(next as CardColumn[]) }}

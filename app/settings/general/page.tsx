@@ -6,5 +6,9 @@ export const dynamic = 'force-dynamic'
 export const metadata: Metadata = { title: 'הגדרות · תזרים' }
 
 export default function GeneralTab() {
-  return <GeneralGroup />
+  return (
+    <div className="settings-arrive space-y-10">
+      <GeneralGroup />
+    </div>
+  )
 }

@@ -2519,3 +2519,14 @@ html[data-a11y*='text-'] dl a > dt { flex-basis: 7rem; }
   outline: 2px solid hsl(var(--ring));
   outline-offset: 3px;
 }
+
+/* Skeletons (components/ui/skeleton.tsx): hidden for the first 150 ms, so what arrives quickly shows no grey
+   flash; then a slow breath. Settings only: a month change keeps the page and spins its digits instead. */
+.skeleton { background: hsl(var(--foreground) / 0.09); animation: skeleton-breathe 1.8s ease-in-out infinite; }
+.skeleton-group { animation: fade-in var(--motion-base) var(--ease-ui) 150ms backwards; }
+/* What replaces a skeleton fades in where it stood */
+.settings-arrive { animation: fade-in var(--motion-base) var(--ease-ui) backwards; }
+@keyframes skeleton-breathe { 50% { opacity: 0.5; } }
+@media (prefers-reduced-motion: reduce) {
+  .skeleton, .skeleton-group, .settings-arrive { animation: none; }
+}

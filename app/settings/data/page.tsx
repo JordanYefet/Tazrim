@@ -7,5 +7,10 @@ export const metadata: Metadata = { title: 'נתונים · הגדרות · תז
 
 /** ?new=bank|card opens the add-account form */
 export default async function DataTab({ searchParams }: { searchParams: Promise<{ new?: string }> }) {
-  return <DataGroup newParam={(await searchParams).new} />
+  const { new: newParam } = await searchParams
+  return (
+    <div className="settings-arrive space-y-10">
+      <DataGroup newParam={newParam} />
+    </div>
+  )
 }

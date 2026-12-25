@@ -31,6 +31,8 @@ import { monthName } from '@/lib/utils/date'
 import { CARD_COLORS } from '@/lib/nav/state'
 import { seriesColor } from '@/lib/accounts/colors'
 import { withResolvedPeriod } from '@/lib/period-server'
+import { getListPrefs } from '@/lib/tables/list-prefs-server'
+import { withListPrefs } from '@/lib/tables/list-prefs'
 
 interface SearchParams {
   year?: string
@@ -83,7 +85,9 @@ async function getTableData(ids: string[], params: SearchParams & { year: string
  * charges are paid from the bank, so this page never adds bank spending.
  */
 export default async function CardsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
-  const params = await withResolvedPeriod(await searchParams)
+  const [resolved, listPrefs] = await Promise.all([searchParams.then(withResolvedPeriod), getListPrefs()])
+  // The list's remembered choices, where the URL names none
+  const params = withListPrefs(resolved, listPrefs, 'card')
   const year = params.year
   const month = params.month ? Number(params.month) : undefined
   const period = { year, ...(month ? { month: String(month) } : {}) }
@@ -228,6 +232,7 @@ export default async function CardsPage({ searchParams }: { searchParams: Promis
               fetchParams={hasMore ? fetchSp.toString() : undefined}
               unusual={table.unusual}
               recurring={table.recurring}
+              initialSort={listPrefs.sort}
               initialColumns={parseColumns((await cookies()).get(columnsCookie('card'))?.value, 'card')}
             />
           </DataSwap>

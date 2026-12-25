@@ -74,6 +74,7 @@ export function BankTransactionsTable({
   unusual = {},
   recurring = {},
   initialColumns = [],
+  initialSort = DEFAULT_ROW_SORT,
   expenseCategories = [],
   incomeCategories = [],
   activeCategory,
@@ -115,6 +116,8 @@ export function BankTransactionsTable({
   recurring?: Record<string, RowSeries>
   /** Optional columns to show (the page reads the cookie, lib/tables/columns.ts) */
   initialColumns?: string[]
+  /** The remembered order (lib/tables/list-prefs.ts) */
+  initialSort?: RowSort
   /** Each category's chart colour, for its dot in the row and the picker */
   categoryColors?: Record<string, string>
   /** Descriptions categorised row by row, never by a rule (lib/db/generic-descriptions.ts) */
@@ -126,7 +129,7 @@ export function BankTransactionsTable({
 }) {
   const [columns, setColumns] = useState(initialColumns as BankColumn[])
   // The list's order (ENG-168): by date, grouped by day, unless the sort button picks amount or name
-  const [sort, setSort] = useState<RowSort>(DEFAULT_ROW_SORT)
+  const [sort, setSort] = useState<RowSort>(initialSort)
   const router = useRouter()
   const params = useSearchParams()
   // The rows as saved; `transactions` shows the saves still in flight on top (hooks/use-optimistic-rows.ts)
@@ -311,16 +314,6 @@ export function BankTransactionsTable({
     router.push(`${pagePath}?${sp.toString()}`, { scroll: false })
   }
 
-  function toggleShowIgnored() {
-    const sp = new URLSearchParams(params.toString())
-    if (showIgnored) {
-      sp.delete('showIgnored')
-    } else {
-      sp.set('showIgnored', 'true')
-    }
-    router.push(`${pagePath}?${sp.toString()}`, { scroll: false })
-  }
-
   // The phone rows (components/transactions/phone-rows.tsx): the same transactions as search results
   const phoneRows: SearchResult[] = transactions.map(tx => ({
     id: tx.id,
@@ -370,7 +363,6 @@ export function BankTransactionsTable({
           <ListFilterMenu
             flow={flow}
             showIgnored={!!showIgnored}
-            onToggleShowIgnored={toggleShowIgnored}
             sort={sort}
             onSort={setSort}
             columns={{ kind: 'bank', shown: columns, onChange: next => setColumns(next as BankColumn[]) }}

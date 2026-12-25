@@ -39,6 +39,8 @@ import { monthProgress } from '@/lib/insights/month-progress'
 import { monthName } from '@/lib/utils/date'
 import { badgeCards } from '@/lib/accounts/payment-badge'
 import { withResolvedPeriod } from '@/lib/period-server'
+import { getListPrefs } from '@/lib/tables/list-prefs-server'
+import { withListPrefs } from '@/lib/tables/list-prefs'
 
 interface SearchParams {
   year?: string
@@ -50,6 +52,8 @@ interface SearchParams {
   /** in = income only, out = expenses only */
   flow?: string
   showIgnored?: string
+  /** A row to bring into view (a card page's "paid from" chip) */
+  tx?: string
 }
 
 /**
@@ -100,7 +104,9 @@ async function getTableData(ids: string[], params: SearchParams & { year: string
 
 /** Every (non-archived) bank account: the wallet's stack (layout), the combined summary beside it. */
 export default async function BanksPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
-  const params = await withResolvedPeriod(await searchParams)
+  const [resolved, listPrefs] = await Promise.all([searchParams.then(withResolvedPeriod), getListPrefs()])
+  // The list's remembered choices, where the URL names none
+  const params = withListPrefs(resolved, listPrefs, 'bank')
   const year = params.year
   const month = params.month ? Number(params.month) : undefined
   const period = { year, ...(month ? { month: String(month) } : {}) }
@@ -257,6 +263,7 @@ export default async function BanksPage({ searchParams }: { searchParams: Promis
               fetchParams={hasMore ? fetchSp.toString() : undefined}
               unusual={table.unusual}
               recurring={table.recurring}
+              initialSort={listPrefs.sort}
               initialColumns={parseColumns((await cookies()).get(columnsCookie('bank'))?.value, 'bank')}
               expenseCategories={table.expenseCategories}
               incomeCategories={table.incomeCategories}
@@ -265,7 +272,7 @@ export default async function BanksPage({ searchParams }: { searchParams: Promis
               cards={badgeCards(cardAccounts)}
               transferTargets={accounts.map(a => ({ id: a.id, name: a.displayName }))}
               activeCategory={params.category}
-              flow={{ basePath: accountPath('BANK'), params, current: flow }}
+              flow={{ current: flow }}
             />
           </DataSwap>
           </div>
