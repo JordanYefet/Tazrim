@@ -1,9 +1,8 @@
 import { Suspense } from 'react'
 import Link from 'next/link'
-import { Settings2, type LucideIcon } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/utils/cn'
 import { formatCurrencyWhole } from '@/lib/utils/currency'
-import { settingsAccountsHref } from '@/lib/accounts/routes'
 import { AccountSwitcher } from './account-switcher'
 import { PeriodSync } from '@/components/layout/period-context'
 import type { Period } from '@/lib/period'
@@ -47,25 +46,6 @@ export function PageHeading({
         <AccountSwitcher />
       </Suspense>
     </div>
-  )
-}
-
-/**
- * Small "ניהול חשבונות" link to the accounts section of /settings. Icon only on
- * phones, so an overview's heading stays one row, as tall as an account page's:
- * the wallet under it then keeps its place when moving between them.
- */
-export function ManageAccountsLink() {
-  return (
-    <Link
-      href={settingsAccountsHref({})}
-      aria-label="ניהול חשבונות"
-      // Drawn 34px; the hit area is 46px tall and 4px wider each side (the heading's actions are 8px apart, so no overlap)
-      className="relative inline-flex items-center gap-1.5 rounded-lg border bg-card px-2 py-1.5 text-sm text-muted-foreground transition-colors before:absolute before:-inset-x-1 before:-inset-y-1.5 before:content-[''] hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-3"
-    >
-      <Settings2 className="h-4 w-4" aria-hidden />
-      <span className="max-sm:sr-only">ניהול חשבונות</span>
-    </Link>
   )
 }
 
