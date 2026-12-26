@@ -280,13 +280,18 @@ export function HttpsSection({
             onToggle={() => void settings.apply({ TAZRIM_DNS_BIND: lanDns ? null : '0.0.0.0' })}
             settings={settings}
           />
+          {/* With HTTPS on, each switch has steps of its own: turning HTTPS off must not touch the DNS port */}
+          {!settings.canApply && on && (
+            <ManualEnvSteps lines={[`TAZRIM_DNS_BIND=${lanDns ? '127.0.0.1' : '0.0.0.0'}`]} installDir={settings.view.installDir} />
+          )}
         </div>
       )}
 
       {!settings.canApply && settings.view.helper === 'old' && <OldUpdaterNote />}
       {!settings.canApply && (
         <ManualEnvSteps
-          lines={inSetup ? [`COMPOSE_PROFILES=${nextProfiles}`] : [`COMPOSE_PROFILES=${nextProfiles}`, `TAZRIM_DNS_BIND=${lanDns ? '127.0.0.1' : '0.0.0.0'}`]}
+          lines={inSetup || on ? [`COMPOSE_PROFILES=${nextProfiles}`] : [`COMPOSE_PROFILES=${nextProfiles}`, `TAZRIM_DNS_BIND=${lanDns ? '127.0.0.1' : '0.0.0.0'}`]}
+          turnedOff={on ? ['https', 'dns'] : []}
           installDir={settings.view.installDir}
         />
       )}
