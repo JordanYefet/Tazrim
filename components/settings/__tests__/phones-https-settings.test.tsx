@@ -70,11 +70,27 @@ describe('HttpsSettings', () => {
     expect(html).toContain('עוד לא ידוע מה הכתובת של המחשב')
   })
 
-  it('without the helper: one set of manual steps for both switches', () => {
+  it('without the helper, turning it on: one set of manual steps for both switches', () => {
     const html = renderToStaticMarkup(<HttpsSettings initial={view({}, { helper: 'none' })} network={net()} />)
     expect(html.match(/הצגת שלבים ידניים/g)).toHaveLength(1)
     expect(html).toContain('COMPOSE_PROFILES=updater,https,dns')
     expect(html).toContain('TAZRIM_DNS_BIND=0.0.0.0')
+    // Turning it on: nothing to remove
+    expect(html).not.toContain('docker compose rm')
+  })
+
+  it('without the helper, turning it off: the lines, and the command that removes Caddy and AdGuard', () => {
+    const html = renderToStaticMarkup(<HttpsSettings initial={view({ COMPOSE_PROFILES: 'updater,https,dns' }, { helper: 'none' })} network={net()} />)
+    // Its own steps: turning HTTPS off says nothing about the DNS port, and the DNS switch removes nothing
+    const [, dnsSteps, httpsSteps, ...rest] = html.split('הצגת שלבים ידניים')
+    expect(rest).toHaveLength(0)
+    expect(httpsSteps).toMatch(/COMPOSE_PROFILES=updater</)
+    expect(httpsSteps).toContain('docker compose rm --stop --force caddy adguard')
+    expect(httpsSteps).not.toContain('TAZRIM_DNS_BIND')
+    expect(dnsSteps).toContain('TAZRIM_DNS_BIND=0.0.0.0')
+    expect(dnsSteps).not.toContain('docker compose rm')
+    expect(dnsSteps).not.toContain('COMPOSE_PROFILES')
+    expect(html).not.toMatch(/docker compose rm[^<]* -v/)
   })
 })
 
