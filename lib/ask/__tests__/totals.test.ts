@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { categoryTotals, monthTotals } from '../totals'
-import { periodNotes } from '../notes'
+import { categoryTotals, monthTotals, yearAverages } from '../totals'
+import { missingStatementNotes, periodNotes } from '../notes'
 import { CARD_PAYMENT_CATEGORY } from '@/lib/insights/bank-categories'
 import { CARD_ITEM_NAME } from '@/lib/insights/projection'
 import type { AskBankRow, AskCardRow, AskRows } from '../types'
@@ -96,6 +96,64 @@ describe('scope rules', () => {
   it('sums categories over a range', () => {
     const data = rows([bank({ debit: 10 }), bank({ debit: 20, date: '2030-04-01' }), bank({ debit: 5, date: '2030-05-01' })], [])
     expect(obj(categoryTotals(data, 'bank', { from: '2030-03', to: '2030-04' }, 'expense'))).toEqual({ Rent: 3000 })
+  })
+})
+
+describe('yearAverages', () => {
+  // January to March are finished, April is in progress
+  const now = new Date('2030-04-15T09:00:00Z')
+
+  it('divides by the finished months; a month without the category counts as 0', () => {
+    const data = rows(
+      [
+        bank({ debit: 1000, date: '2030-01-05' }), bank({ debit: 1000, date: '2030-02-05' }), bank({ debit: 1000, date: '2030-03-05' }),
+        bank({ debit: 1000, date: '2030-04-05' }),
+        bank({ debit: 300, category: 'Garden', date: '2030-02-07' }),
+      ],
+      []
+    )
+    const a = yearAverages(data, 'bank', 2030, 'expense', now)
+    expect(a.months).toEqual(['2030-01', '2030-02', '2030-03'])
+    expect(obj(a.byCategory)).toEqual({ Rent: 100000, Garden: 10000 })
+    expect(a.total).toBe(110000)
+  })
+
+  it('leaves out a finished month with nothing in the scope, for every category alike', () => {
+    const data = rows([bank({ debit: 600, date: '2030-01-05' }), bank({ debit: 200, category: 'Garden', date: '2030-03-07' })], [])
+    const a = yearAverages(data, 'bank', 2030, 'expense', now)
+    expect(a.months).toEqual(['2030-01', '2030-03'])
+    expect(obj(a.byCategory)).toEqual({ Rent: 30000, Garden: 10000 })
+  })
+
+  it('a past year counts all its months with data, and other years never mix in', () => {
+    const data = rows([bank({ debit: 100, date: '2029-01-05' }), bank({ debit: 300, date: '2029-12-05' }), bank({ debit: 9999, date: '2030-01-05' })], [])
+    expect(yearAverages(data, 'bank', 2029, 'expense', now)).toEqual({ months: ['2029-01', '2029-12'], byCategory: new Map([['Rent', 20000]]), total: 20000 })
+  })
+
+  it('follows the scope and the kind of the call', () => {
+    const data = rows(
+      [bank({ debit: 2000, date: '2030-03-05' }), payment(1000, '2030-03-10'), bank({ credit: 9000, category: 'Salary', date: '2030-03-01' })],
+      [card(600, 'Food'), card(400, 'Fun')]
+    )
+    const of = (scope: 'all' | 'bank' | 'cards', kind: 'expense' | 'income' = 'expense') => obj(yearAverages(data, scope, 2030, kind, now).byCategory)
+    expect(of('all')).toEqual({ Rent: 200000, Food: 60000, Fun: 40000 })
+    expect(of('bank')).toEqual({ Rent: 200000, [CARD_PAYMENT_CATEGORY]: 100000 })
+    expect(of('cards')).toEqual({ Food: 60000, Fun: 40000 })
+    expect(of('all', 'income')).toEqual({ Salary: 900000 })
+  })
+
+  it('has no months before any month has finished', () => {
+    const data = rows([bank({ debit: 100, date: '2030-01-05' })], [])
+    expect(yearAverages(data, 'bank', 2030, 'expense', new Date('2030-01-20T09:00:00Z')).months).toEqual([])
+  })
+})
+
+describe('missingStatementNotes', () => {
+  it('names only the months asked about, for the accounts of the scope', () => {
+    const missing = [{ accountId: 'b1', kind: 'BANK' as const, provider: 'leumi', displayName: 'Main bank', months: ['2030-02', '2030-03'] }]
+    expect(missingStatementNotes(['2030-01', '2030-03'], missing, 'all')).toEqual([expect.stringMatching(/Main bank.* has no statement for 2030-03$/)])
+    expect(missingStatementNotes(['2030-01'], missing, 'all')).toEqual([])
+    expect(missingStatementNotes(['2030-03'], missing, 'cards')).toEqual([])
   })
 })
 
