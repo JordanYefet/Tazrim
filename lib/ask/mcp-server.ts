@@ -100,7 +100,7 @@ export function createAskServer(): McpServer {
     'spending_by_category',
     {
       title: 'Spending by category',
-      description: `Totals per category for a period in ILS, optionally compared with a second period (compare_from and compare_to) with deltas. kind is 'expense' (default) or 'income'. ${SCOPES_TEXT} ${NOTES_TEXT}`,
+      description: `Totals per category for a period in ILS, optionally compared with a second period (compare_from and compare_to) with deltas. Each category also has monthlyAverage, its average per month over the year of 'to' (only finished months with data; averagePeriod says how many), and totalMonthlyAverage is the same for all the categories of that year together. The averages are ready: copy them, never divide yourself; null means that the year has no finished month yet. kind is 'expense' (default) or 'income'. ${SCOPES_TEXT} ${NOTES_TEXT}`,
       inputSchema: { from: month, to: month, scope, compare_from: month.optional(), compare_to: month.optional(), kind },
       annotations: READ_ONLY,
     },

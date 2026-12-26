@@ -8,6 +8,18 @@ const shekels = (agorot: number) => {
   return Number.isInteger(v) ? String(v) : v.toFixed(2)
 }
 
+/** The accounts of the scope that miss a statement in one of the `months` (YYYY-MM) */
+export function missingStatementNotes(months: string[], missing: MissingStatement[], scope: Scope): string[] {
+  const kinds = scope === 'bank' ? ['BANK'] : scope === 'cards' ? ['CREDIT_CARD'] : ['BANK', 'CREDIT_CARD']
+  const notes: string[] = []
+  for (const m of missing) {
+    if (!kinds.includes(m.kind)) continue
+    const hit = m.months.filter(x => months.includes(x))
+    if (hit.length) notes.push(`${accountLabel({ displayName: m.displayName, kind: m.kind })} has no statement for ${hit.join(', ')}`)
+  }
+  return notes
+}
+
 /**
  * Plain-language notes that travel with a tool result: partial months, periods outside the data,
  * missing statements, and card charges the bank's payments do not explain.
@@ -27,12 +39,7 @@ export function periodNotes(range: MonthRange, rows: AskRows, missing: MissingSt
     else if (monthIndex(range.to) > monthIndex(lastMonth)) notes.push(`No data after ${last}`)
   }
 
-  const kinds = scope === 'bank' ? ['BANK'] : scope === 'cards' ? ['CREDIT_CARD'] : ['BANK', 'CREDIT_CARD']
-  for (const m of missing) {
-    if (!kinds.includes(m.kind)) continue
-    const hit = m.months.filter(x => x >= range.from && x <= range.to)
-    if (hit.length) notes.push(`${accountLabel({ displayName: m.displayName, kind: m.kind })} has no statement for ${hit.join(', ')}`)
-  }
+  notes.push(...missingStatementNotes(monthsBetween(range), missing, scope))
 
   if (scope === 'all') {
     for (const month of monthsBetween(range)) {

@@ -1,8 +1,8 @@
 /** Tool functions over the totals (ENG-82): the MCP adapter calls these. Plain JSON out, shekels. */
 import { getMissingStatements } from '@/lib/db/missing-statements'
 import { loadRows } from './rows'
-import { categoryTotals, monthTotals } from './totals'
-import { periodNotes } from './notes'
+import { categoryTotals, monthTotals, yearAverages } from './totals'
+import { missingStatementNotes, periodNotes } from './notes'
 import { comparePeriods } from './compare'
 import { AskInputError, assertRange, assertScope, fromAgorot, monthIndex, monthFromIndex, MAX_RANGE_MONTHS, monthsBetween, type MonthRange, type Scope } from './types'
 
@@ -14,31 +14,37 @@ export interface CategoryItem {
   /** agorot */
   amount: number
   compareAmount?: number
+  /** average per month of the year (agorot, not rounded) */
+  average?: number
 }
 
 /**
  * Top `cap` categories by amount, the rest folded into "אחר" so the total still adds up.
- * Amounts in agorot. With `compare`, the compare amounts fold the same way.
+ * Amounts in agorot. With `compare`, the compare amounts fold the same way, and so do the `averages`
+ * (a category that only `averages` has gets no row of its own).
  */
 export function categoryRowsToList(
   main: Map<string, number>,
   cap: number,
-  compare?: Map<string, number>
+  compare?: Map<string, number>,
+  averages?: Map<string, number>
 ): { items: CategoryItem[]; truncated: boolean } {
   const names = new Set([...main.keys(), ...(compare?.keys() ?? [])])
   const all: CategoryItem[] = [...names].map(name => ({
     name,
     amount: main.get(name) ?? 0,
     ...(compare ? { compareAmount: compare.get(name) ?? 0 } : {}),
+    ...(averages ? { average: averages.get(name) ?? 0 } : {}),
   }))
   all.sort((a, b) => b.amount - a.amount || (b.compareAmount ?? 0) - (a.compareAmount ?? 0) || a.name.localeCompare(b.name))
   if (all.length <= cap) return { items: all, truncated: false }
   const top = all.slice(0, cap)
   const rest = all.slice(cap)
-  const other = top.find(i => i.name === OTHER_CATEGORY) ?? (top.push({ name: OTHER_CATEGORY, amount: 0, ...(compare ? { compareAmount: 0 } : {}) }), top[top.length - 1])
+  const other = top.find(i => i.name === OTHER_CATEGORY) ?? (top.push({ name: OTHER_CATEGORY, amount: 0, ...(compare ? { compareAmount: 0 } : {}), ...(averages ? { average: averages.get(OTHER_CATEGORY) ?? 0 } : {}) }), top[top.length - 1])
   for (const r of rest) {
     other.amount += r.amount
     if (compare) other.compareAmount = (other.compareAmount ?? 0) + (r.compareAmount ?? 0)
+    if (averages) other.average = (other.average ?? 0) + (r.average ?? 0)
   }
   return { items: top, truncated: true }
 }
@@ -74,7 +80,16 @@ export interface SpendingByCategoryInput {
   kind?: 'expense' | 'income'
 }
 
-export async function spendingByCategoryTool(input: SpendingByCategoryInput) {
+/** `now` is for tests; the adapter never passes it */
+export interface SpendingByCategoryOptions {
+  now?: Date
+}
+
+/**
+ * Totals per category, and next to each its ready-made average per month, so a model copies it instead of
+ * dividing. The average is over the year of `to`, whatever the period: a month's report shows the month against its year.
+ */
+export async function spendingByCategoryTool(input: SpendingByCategoryInput, opts: SpendingByCategoryOptions = {}) {
   const range = assertRange(input.from, input.to)
   const scope = assertScope(input.scope)
   const kind = input.kind ?? 'expense'
@@ -103,7 +118,15 @@ export async function spendingByCategoryTool(input: SpendingByCategoryInput) {
     notes.push(...periodNotes(compareRange, cmpRows, missing, scope).map(n => `Comparison period: ${n}`))
   }
 
-  const { items, truncated } = categoryRowsToList(main, CATEGORY_CAP, compare)
+  const yyyy = range.to.slice(0, 4)
+  const year = Number(yyyy)
+  const averages = yearAverages(await loadRows({ from: `${yyyy}-01`, to: `${yyyy}-12` }), scope, year, kind, opts.now)
+  // Without a finished month there is no average: null, never a 0 that reads as "nothing is usually spent"
+  const averageOf = (agorot: number) => (averages.months.length ? fromAgorot(Math.round(agorot)) : null)
+  if (!averages.months.length && !emptyCards) notes.push(`${year} has no finished month with data, so there is no monthly average`)
+  notes.push(...missingStatementNotes(averages.months, missing, scope).map(n => `Monthly average: ${n}`))
+
+  const { items, truncated } = categoryRowsToList(main, CATEGORY_CAP, compare, averages.byCategory)
   const total = [...main.values()].reduce((a, b) => a + b, 0)
   const compareTotal = compare ? [...compare.values()].reduce((a, b) => a + b, 0) : undefined
   return {
@@ -111,13 +134,17 @@ export async function spendingByCategoryTool(input: SpendingByCategoryInput) {
     kind,
     period: range,
     ...(compareRange ? { comparePeriod: compareRange } : {}),
+    /** What every monthlyAverage below divides by: how many months of which year */
+    averagePeriod: { year, months: averages.months.length },
     categories: items.map(i => ({
       name: i.name,
       amount: fromAgorot(i.amount),
       ...(compare ? { compareAmount: fromAgorot(i.compareAmount ?? 0), delta: fromAgorot(i.amount - (i.compareAmount ?? 0)) } : {}),
+      monthlyAverage: averageOf(i.average ?? 0),
     })),
     total: fromAgorot(total),
     ...(compareTotal !== undefined ? { compareTotal: fromAgorot(compareTotal) } : {}),
+    totalMonthlyAverage: averageOf(averages.total),
     truncated,
     notes: unique(notes),
   }

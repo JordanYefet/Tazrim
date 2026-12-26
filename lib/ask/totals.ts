@@ -7,6 +7,8 @@
  *          that month (by its own category), plus whatever the bank paid beyond what was billed
  *          under CARD_ITEM_NAME. Income is the bank's credits.
  */
+import { monthlyAverage } from '@/lib/insights/account-overview'
+import { finishedMonths } from '@/lib/insights/month-progress'
 import { CARD_ITEM_NAME } from '@/lib/insights/projection'
 import { monthsBetween, toAgorot, type AskRows, type MonthRange, type Scope } from './types'
 
@@ -25,6 +27,7 @@ export interface MonthBuckets {
 }
 
 const add = (m: Map<string, number>, k: string, v: number) => m.set(k, (m.get(k) ?? 0) + v)
+const monthOf = (year: number, m: number) => `${String(year).padStart(4, '0')}-${String(m).padStart(2, '0')}`
 const sum = (m: Map<string, number>) => [...m.values()].reduce((a, b) => a + b, 0)
 
 /** Rows of a month, grouped for a scope */
@@ -64,4 +67,35 @@ export function categoryTotals(rows: AskRows, scope: Scope, range: MonthRange, k
     for (const [name, v] of monthBuckets(rows, scope, month)[kind]) add(out, name, v)
   }
   return out
+}
+
+export interface YearAverages {
+  /** The months the averages divide by, YYYY-MM: finished, with any amount of this kind in the scope */
+  months: string[]
+  /** Average per month of each category with rows in the year (agorot, not rounded) */
+  byCategory: Map<string, number>
+  /** Average per month of all the categories together (agorot, not rounded) */
+  total: number
+}
+
+/**
+ * Each category's average per month over a year, by the app's own rule (`monthlyAverage`): only finished
+ * months, and only those with any amount in the scope. Every category divides by the same months, so a month
+ * without spending in a category counts as 0. `rows` must cover the year; `now` is for tests.
+ */
+export function yearAverages(rows: AskRows, scope: Scope, year: number, kind: 'expense' | 'income', now: Date = new Date()): YearAverages {
+  const totals: Record<number, number> = {}
+  const categories = new Map<string, Record<number, number>>()
+  for (const month of monthsBetween({ from: monthOf(year, 1), to: monthOf(year, 12) })) {
+    const m = Number(month.slice(5, 7))
+    const bucket = monthBuckets(rows, scope, month)[kind]
+    totals[m] = sum(bucket)
+    for (const [name, v] of bucket) categories.set(name, { ...categories.get(name), [m]: v })
+  }
+  const period = { year, now }
+  return {
+    months: Object.entries(finishedMonths(year, totals, now)).filter(([, v]) => v > 0).map(([m]) => monthOf(year, Number(m))),
+    byCategory: new Map([...categories].map(([name, monthly]) => [name, monthlyAverage(monthly, totals, period)])),
+    total: monthlyAverage(totals, totals, period),
+  }
 }
