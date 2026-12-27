@@ -165,6 +165,31 @@ describe('tools', () => {
     expect(income.notes.some(n => n.includes('no income'))).toBe(true)
   })
 
+  it("spending_by_category's averages equal the overview's yearly average, whatever month is asked", async () => {
+    const { finishedMonths } = await import('@/lib/insights/month-progress')
+    const { monthlyAverage } = await import('@/lib/insights/account-overview')
+    const now = new Date('2030-04-15T09:00:00Z')
+    // As app/page.tsx computes it
+    const app = monthlyAverage(Object.fromEntries(Object.entries(finishedMonths(2030, summary.bank, now)).map(([m, v]) => [m, v.expense])))
+    const jan = await tools.spendingByCategoryTool({ from: '2030-01', to: '2030-01', scope: 'bank' }, { now })
+    expect(jan.averagePeriod).toEqual({ year: 2030, months: 3 })
+    expect(jan.totalMonthlyAverage).toBe(Math.round(app * 100) / 100)
+    expect(jan.categories.every(c => typeof c.monthlyAverage === 'number')).toBe(true)
+    const feb = await tools.spendingByCategoryTool({ from: '2030-02', to: '2030-02', scope: 'bank', compare_from: '2030-01', compare_to: '2030-01' }, { now })
+    expect(feb.totalMonthlyAverage).toBe(jan.totalMonthlyAverage)
+    for (const c of jan.categories) expect(feb.categories.find(x => x.name === c.name)?.monthlyAverage).toBe(c.monthlyAverage)
+    expect(JSON.parse(JSON.stringify(feb))).toEqual(feb)
+  })
+
+  it('spending_by_category gives no average (null, with a note) for a year without a finished month', async () => {
+    const res = await tools.spendingByCategoryTool({ from: '2030-01', to: '2030-01', scope: 'bank' }, { now: new Date('2030-01-20T09:00:00Z') })
+    expect(res.averagePeriod).toEqual({ year: 2030, months: 0 })
+    expect(res.totalMonthlyAverage).toBeNull()
+    expect(res.categories.length).toBeGreaterThan(0)
+    expect(res.categories.every(c => c.monthlyAverage === null)).toBe(true)
+    expect(res.notes).toContain('2030 has no finished month with data, so there is no monthly average')
+  })
+
   it('compare_periods adds up over the real database, handles empty periods and bad input', async () => {
     const { AskInputError } = await import('../types')
     const res = await tools.comparePeriodsTool({ a_from: '2030-01', a_to: '2030-01', b_from: '2030-02', b_to: '2030-03', scope: 'all' })
@@ -188,6 +213,16 @@ describe('tools', () => {
     expect(list.items).toHaveLength(41)
     expect(list.items.reduce((a, c) => a + c.amount, 0)).toBe([...m.values()].reduce((a, b) => a + b, 0))
     expect(list.items.at(-1)?.name).toBe('אחר')
+  })
+
+  it('folds the averages the same way, and gives a category that only has an average no row', async () => {
+    const { categoryRowsToList } = await import('../tools-totals')
+    const m = new Map<string, number>([['a', 500], ['b', 400], ['c', 300], ['d', 200]])
+    const averages = new Map<string, number>([['a', 50], ['c', 30], ['d', 20], ['only in the year', 70]])
+    expect(categoryRowsToList(m, 2, undefined, averages)).toEqual({
+      items: [{ name: 'a', amount: 500, average: 50 }, { name: 'b', amount: 400, average: 0 }, { name: 'אחר', amount: 500, average: 50 }],
+      truncated: true,
+    })
   })
 
   it('list_accounts and list_categories give names only', async () => {
