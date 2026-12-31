@@ -78,13 +78,13 @@ export function AboutContent({ readOnly = false }: { readOnly?: boolean }) {
     // Header static, the sections and footer rise in on the page beat (.page-in)
     <article className="page-in mx-auto max-w-2xl min-w-0 space-y-12 pb-4 md:pt-4">
       <header className="space-y-2">
-        {/* About is a Settings tile (the profile menu holds Settings) */}
+        {/* About is linked from the foot of Settings; the demo has only its display page */}
         <Link
-          href="/settings"
+          href={readOnly ? '/settings/general' : '/settings'}
           className="-ms-2 inline-flex min-h-11 items-center gap-0.5 rounded-lg pe-3 ps-1 text-sm font-medium text-primary transition-colors duration-quick hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <ChevronRight className="h-4 w-4" aria-hidden />
-          הגדרות
+          {readOnly ? 'תצוגה ונגישות' : 'הגדרות'}
         </Link>
         <h1 className="text-2xl font-semibold tracking-tight md:text-3xl">אודות תזרים</h1>
         <p className="text-muted-foreground">

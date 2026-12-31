@@ -1,4 +1,5 @@
 import type { SearchResult } from '@/lib/search/query'
+import { isReadOnlyError } from '@/lib/read-only'
 
 /** What a combined row's category window saves to: the row, the merchant's rows, or a contains-text rule */
 export type ResultScope = 'row' | 'wide' | 'contains'
@@ -9,7 +10,11 @@ export type SaveOutcome =
       /** A contains-text rule's reach: the rows it changed, as `source:id` keys (the row's own save has none) */
       changed?: Set<string>
     }
-  | { ok: false; error: string }
+  | {
+      ok: false
+      /** Null when the demo stopped the save: its notice says so */
+      error: string | null
+    }
 
 const FAILED = 'שמירת הקטגוריה נכשלה'
 
@@ -46,7 +51,7 @@ export async function saveResultCategory(r: SearchResult, category: string | nul
           })
     if (!res.ok) return { ok: false, error: (await res.json().catch(() => null))?.error ?? FAILED }
     return { ok: true }
-  } catch {
-    return { ok: false, error: FAILED }
+  } catch (e) {
+    return { ok: false, error: isReadOnlyError(e) ? null : FAILED }
   }
 }

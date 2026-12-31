@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import type { ProjectedMonth } from '@/lib/insights/projection'
 import { ProjectionHero } from '../projection-hero'
 import { SelectedMonthProvider } from '../selected-month'
+import { ReadOnlyProvider } from '@/components/layout/read-only-guard'
 import { monthLabel } from '@/lib/insights/projection-format'
 
 // Made-up values only
@@ -23,6 +24,19 @@ describe('ProjectionHero', () => {
     expect(html).toContain('בעוד 12 חודשים')
     expect(html).toContain('היום')
     expect(html).not.toContain('נכנס בחודש')
+  })
+
+  it('links the cushion to Settings, except in the demo, which has none', () => {
+    expect(render(null)).toContain('href="/settings/data#projection"')
+    const demo = renderToStaticMarkup(
+      <ReadOnlyProvider readOnly>
+        <SelectedMonthProvider initial={null}>
+          <ProjectionHero months={months} start={5000} end={months[2]} tight={[]} cushion={2000} />
+        </SelectedMonthProvider>
+      </ReadOnlyProvider>
+    )
+    expect(demo).toContain('כרית ביטחון')
+    expect(demo).not.toContain('/settings')
   })
 
   it('follows the month picked on the chart: its balance, money in and out, and whether it is tight', () => {

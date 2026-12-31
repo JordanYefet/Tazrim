@@ -17,12 +17,16 @@ import { buildSnapshot } from '@/lib/import/snapshot'
 import { mappedSheets } from '@/lib/import/sheets'
 import type { MapperInfo } from '@/lib/upload/mapper-preview'
 import { checkMapping, defaultProfileName, type MappingCheck } from '@/lib/upload/mapping-state'
+import { SAMPLE_FILE_NAME, sampleUrl } from '@/lib/upload/sample'
+import { isReadOnlyError } from '@/lib/read-only'
+import { useReadOnly } from '@/components/layout/read-only-guard'
 import {
   addFiles,
   applyForceToFile,
   applyImportOutcome,
   applyPreviewOutcome,
   batchTotals,
+  cancelImporting,
   importableIds,
   mapWithLimit,
   mergeNewCategories,
@@ -94,14 +98,17 @@ function Step({ n, title, disabled, children }: { n: number; title: string; disa
   )
 }
 
-async function postForm<T>(url: string, form: FormData, fallback: string): Promise<{ ok: true; data: T } | { ok: false; error: string }> {
+type Answer<T> = { ok: true; data: T } | { ok: false; error: string; readOnly?: boolean }
+
+/** POSTs `form`, or GETs when there is none. `readOnly`: the demo stopped it, and its notice says so. */
+async function send<T>(url: string, form: FormData | null, fallback: string): Promise<Answer<T>> {
   try {
-    const res = await fetch(url, { method: 'POST', body: form })
+    const res = await fetch(url, form ? { method: 'POST', body: form } : undefined)
     const data = await res.json().catch(() => ({}))
     if (!res.ok) return { ok: false, error: data.error ?? fallback }
     return { ok: true, data: data as T }
-  } catch {
-    return { ok: false, error: 'שגיאת רשת' }
+  } catch (e) {
+    return { ok: false, error: 'שגיאת רשת', readOnly: isReadOnlyError(e) }
   }
 }
 
@@ -118,8 +125,12 @@ function uploadForm(file: File, accountId: string, force?: number[], using?: Imp
 /**
  * /upload: choose account -> pick one or more files (each read as a raw grid)
  * -> import them one after another, so de-dup sees the rows earlier files stored.
+ *
+ * In the read-only demo no file leaves the visitor's device: there is no file
+ * input, and picking (or dropping) loads one made-up file that fits the account.
  */
 export function UploadFlow({ accounts, onImported }: { accounts: UploadAccount[]; onImported: () => void }) {
+  const demo = useReadOnly()
   const [accountId, setAccountId] = useState<string | null>(accounts.length === 1 ? accounts[0].id : null)
   const [files, setFiles] = useState<Entry[]>([])
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -149,6 +160,8 @@ export function UploadFlow({ accounts, onImported }: { accounts: UploadAccount[]
   const totals = batchTotals(files)
   const imported = files.filter(x => x.import === 'done' && x.result)
   const reading = files.some(x => x.read === 'reading')
+  // the demo has one sample per account; one that failed to load can be asked for again
+  const sampleLoaded = demo && files.some(x => x.read !== 'unreadable')
 
   const groupKey = (x: Entry) => (x.preview?.mapper ? x.preview.mapper.signature : null)
   // each mapped file checked against its group's mapping (previews are capped, so this stays cheap)
@@ -219,10 +232,15 @@ export function UploadFlow({ accounts, onImported }: { accounts: UploadAccount[]
     if (added.length) readPreviews(added, accountId)
   }
 
+  /** The demo: an empty stand-in for the sample, whose rows come from the server (readPreviews) */
+  const addSample = () => add([new File([], SAMPLE_FILE_NAME)])
+
   function readPreviews(added: Entry[], forAccount: string) {
     const gen = generation.current
     void mapWithLimit(added, PREVIEW_CONCURRENCY, async entry => {
-      const res = await postForm<PreviewResponse>('/api/upload/preview', uploadForm(entry.file, forAccount), 'שגיאה בקריאת הקובץ')
+      const res = demo
+        ? await send<PreviewResponse>(sampleUrl(forAccount), null, 'שגיאה בקריאת הקובץ')
+        : await send<PreviewResponse>('/api/upload/preview', uploadForm(entry.file, forAccount), 'שגיאה בקריאת הקובץ')
       if (gen !== generation.current) return
       const outcome: PreviewOutcome<PreviewResponse> = res.ok
         ? { ok: true, preview: res.data, importSupported: res.data.importSupported }
@@ -259,6 +277,7 @@ export function UploadFlow({ accounts, onImported }: { accounts: UploadAccount[]
     if (!batch.length) return
     const n = batch.length
     const results: FileImportResult[] = []
+    let readOnly = false
     setForceError(null)
     await runInSequence(batch, async (entry, i) => {
       if (gen !== generation.current) return
@@ -267,14 +286,21 @@ export function UploadFlow({ accounts, onImported }: { accounts: UploadAccount[]
       setFiles(list => setImporting(list, entry.id))
       const using = usingFor(entry)
       if (using) importedWith.current.set(entry.id, using)
-      const res = await postForm<FileImportResult>('/api/upload', uploadForm(entry.file, account.id, undefined, using), 'שגיאה בייבוא')
+      const res = await send<FileImportResult>('/api/upload', uploadForm(entry.file, account.id, undefined, using), 'שגיאה בייבוא')
       if (gen !== generation.current) return
+      if (!res.ok && res.readOnly) {
+        readOnly = true
+        setFiles(list => cancelImporting(list, entry.id))
+        return
+      }
       const outcome: ImportOutcome = res.ok ? { ok: true, result: res.data } : { ok: false, error: res.error }
       if (outcome.ok) results.push(outcome.result)
       setFiles(list => applyImportOutcome(list, entry.id, outcome))
     })
     if (gen !== generation.current) return
     setProgress(null)
+    // nothing was imported or failed; the read-only notice is announced on its own
+    if (readOnly) return setAnnouncement('')
     const created = results.reduce((s, r) => s + r.created, 0)
     const failed = n - results.length
     setAnnouncement(
@@ -291,7 +317,7 @@ export function UploadFlow({ accounts, onImported }: { accounts: UploadAccount[]
     const gen = generation.current
     setForcing(entry.id)
     setForceError(null)
-    const res = await postForm<FileImportResult>(
+    const res = await send<FileImportResult>(
       '/api/upload',
       uploadForm(entry.file, account.id, indexes, importedWith.current.get(entry.id)),
       'שגיאה בייבוא'
@@ -311,7 +337,8 @@ export function UploadFlow({ accounts, onImported }: { accounts: UploadAccount[]
   function onDrop(e: React.DragEvent) {
     e.preventDefault()
     setDragging(false)
-    add([...e.dataTransfer.files])
+    if (demo) addSample()
+    else add([...e.dataTransfer.files])
   }
 
   const accountName = account?.displayName ?? shown?.preview?.account.displayName ?? ''
@@ -397,31 +424,35 @@ export function UploadFlow({ accounts, onImported }: { accounts: UploadAccount[]
           </div>
           <div className="flex-1 text-center sm:text-start min-w-0">
             <p className="text-sm font-medium">
-              {account ? <>גרור קובץ לכאן או בחר מהמחשב</> : 'בחר קודם חשבון'}
+              {!account ? 'בחר קודם חשבון' : demo ? 'בדמו נטען קובץ לדוגמה, עם נתונים מומצאים' : <>גרור קובץ לכאן או בחר מהמחשב</>}
             </p>
-            <p className="text-xs text-muted-foreground mt-0.5">‎.xlsx · .xls · .csv · אפשר כמה קבצים של אותו חשבון</p>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              {demo ? 'קבצים מהמכשיר שלך לא נפתחים ולא נשלחים' : '‎.xlsx · .xls · .csv · אפשר כמה קבצים של אותו חשבון'}
+            </p>
           </div>
           <button
             ref={pickRef}
             type="button"
-            onClick={() => inputRef.current?.click()}
-            disabled={!account || busy}
+            onClick={() => (demo ? addSample() : inputRef.current?.click())}
+            disabled={!account || busy || sampleLoaded}
             className="px-4 py-1.5 text-sm bg-primary text-primary-foreground rounded-lg font-medium hover:bg-primary/90 transition-[background-color,transform] duration-quick ease-ui active:scale-[0.97] disabled:opacity-50"
           >
-            {files.length ? 'הוסף קבצים' : 'בחר קובץ'}
+            {files.length && !demo ? 'הוסף קבצים' : 'בחר קובץ'}
           </button>
-          <input
-            ref={inputRef}
-            type="file"
-            multiple
-            className="hidden"
-            accept=".xls,.xlsx,.csv,.tsv,.txt"
-            onChange={e => {
-              const picked = [...(e.target.files ?? [])]
-              e.target.value = ''
-              add(picked)
-            }}
-          />
+          {!demo && (
+            <input
+              ref={inputRef}
+              type="file"
+              multiple
+              className="hidden"
+              accept=".xls,.xlsx,.csv,.tsv,.txt"
+              onChange={e => {
+                const picked = [...(e.target.files ?? [])]
+                e.target.value = ''
+                add(picked)
+              }}
+            />
+          )}
         </div>
 
         {single && files[0].read === 'reading' && (

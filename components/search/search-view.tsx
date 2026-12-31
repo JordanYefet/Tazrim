@@ -25,6 +25,7 @@ import { useDataSwap } from '@/hooks/use-data-swap'
 import { CardPaymentBadges } from '@/components/bank/card-payment-badge'
 import type { BadgeCard } from '@/lib/accounts/payment-badge'
 import { categoryColorOf } from '@/lib/utils/category-colors'
+import { isReadOnlyError } from '@/lib/read-only'
 
 interface AccountOption {
   id: string
@@ -461,6 +462,7 @@ function Results({ initial, queryString, terms, picker, cards, uncategorizedOnly
     startTransition(async () => {
       show(keysChange(guessKeys, patch))
       let res: Response | null = null
+      let readOnly = false
       let answer: { error?: string; bankIds?: string[]; cardIds?: string[] } | null = null
       try {
         res = await fetch('/api/search/bulk-category', {
@@ -469,10 +471,12 @@ function Results({ initial, queryString, terms, picker, cards, uncategorizedOnly
           body: JSON.stringify(body),
         })
         answer = await res.json().catch(() => null)
-      } catch {}
+      } catch (e) {
+        readOnly = isReadOnlyError(e)
+      }
       startTransition(() => {
         if (!res?.ok) {
-          setBulkError(answer?.error ?? 'שמירת הקטגוריה נכשלה')
+          setBulkError(readOnly ? null : (answer?.error ?? 'שמירת הקטגוריה נכשלה'))
           setSelecting(true)
           setAll(selection.all)
           setExcluded(selection.excluded)

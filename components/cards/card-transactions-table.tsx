@@ -24,6 +24,7 @@ import { cardChangeHits, idsChange, type CardScope } from '@/lib/tables/category
 import type { SearchResult } from '@/lib/search/query'
 import { MoneyText } from '@/components/ui/money-text'
 import { categoryColorOf } from '@/lib/utils/category-colors'
+import { isReadOnlyError } from '@/lib/read-only'
 
 interface CCTx {
   id: string
@@ -167,7 +168,10 @@ export function CardTransactionsTable({
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ categoryOverride, categoryScope: scope }),
               })
-      } catch {}
+      } catch (e) {
+        // stopped by the demo, whose notice says so: the rows go back, with no error of their own
+        if (isReadOnlyError(e)) return
+      }
       if (!res?.ok) {
         const error = await failure(res)
         startTransition(() => setCategoryError(error))
