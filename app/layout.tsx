@@ -7,7 +7,7 @@ import { Providers } from './providers'
 import { Sidebar } from '@/components/layout/sidebar'
 import { BottomNav } from '@/components/layout/bottom-nav'
 import { Header } from '@/components/layout/header'
-import { ReadOnlyGuard } from '@/components/layout/read-only-guard'
+import { ReadOnlyGuard, ReadOnlyProvider } from '@/components/layout/read-only-guard'
 import { FreshData } from '@/components/layout/fresh-data'
 import { PullToRefresh } from '@/components/layout/pull-to-refresh'
 import { PageMain } from '@/components/layout/page-main'
@@ -135,6 +135,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <MeProvider me={me}>
             <PrivacyProvider initial={privacy}>
             <NavSectionsProvider sections={sections}>
+            <ReadOnlyProvider readOnly={readOnly}>
               <div className="flex min-h-screen">
                 <Sidebar
                   initialCollapsed={parseSidebarCollapsed(jar.get(SIDEBAR_COOKIE)?.value)}
@@ -153,6 +154,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <FreshData />
               <PullToRefresh />
               <ReadOnlyGuard readOnly={readOnly} />
+            </ReadOnlyProvider>
             </NavSectionsProvider>
             </PrivacyProvider>
             </MeProvider>

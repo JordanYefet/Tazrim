@@ -6,6 +6,7 @@ import {
   applyImportOutcome,
   applyPreviewOutcome,
   batchTotals,
+  cancelImporting,
   fileKey,
   importableIds,
   mapWithLimit,
@@ -248,5 +249,16 @@ describe('mapWithLimit', () => {
     })
     expect(peak).toBe(2)
     expect(seen.sort()).toEqual([1, 2, 3, 4, 5])
+  })
+})
+
+describe('cancelImporting', () => {
+  it('puts the file back as it was, ready to import, with no error', () => {
+    let { list } = addFiles<F, P>([], [f('a.xlsx')])
+    list = setImporting(ready(list, list[0].id), list[0].id)
+    list = cancelImporting(list, list[0].id)
+    expect(list[0]).toMatchObject({ read: 'ready', import: 'idle' })
+    expect(list[0].importError).toBeUndefined()
+    expect(importableIds(list)).toEqual([list[0].id])
   })
 })

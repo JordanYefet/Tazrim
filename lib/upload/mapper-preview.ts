@@ -14,7 +14,8 @@ import {
   type ImportMapping,
   type MappingKind,
 } from '@/lib/import/mapping'
-import type { RawWorkbook } from '@/lib/parsers/raw-grid'
+import { truncateWorkbook, type RawWorkbook } from '@/lib/parsers/raw-grid'
+import { MAX_PREVIEW_ROWS } from './preview-limits'
 
 export interface MapperInfo {
   kind: MappingKind
@@ -61,5 +62,21 @@ export async function mapperFor(
       ? { id: match.profile.id, name: match.profile.name, mapping: match.mapping, linked: match.profile.accountId === account.id }
       : null,
     signature: signatureSheet ? headerSignature(signatureSheet, mapping.headerRow) : '',
+  }
+}
+
+/** What the upload page gets for a file: its first rows, the account it is for, and the mapper. */
+export async function previewOf(
+  account: Pick<Account, 'id' | 'kind' | 'provider' | 'displayName'>,
+  workbook: RawWorkbook,
+  fileName: string
+) {
+  const mapper = await mapperFor(account, workbook)
+  return {
+    fileName,
+    account: { id: account.id, kind: account.kind, provider: account.provider, displayName: account.displayName },
+    importSupported: mapper !== null,
+    mapper,
+    ...truncateWorkbook(workbook, MAX_PREVIEW_ROWS),
   }
 }

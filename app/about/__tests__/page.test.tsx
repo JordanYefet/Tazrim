@@ -35,6 +35,8 @@ describe('AboutPage', () => {
     expect(h).toContain('כל הקבצים מפוענחים ונשמרים מקומית, והגופן מוגש מהאפליקציה עצמה.')
     expect(h).not.toContain('פעם ביום תזרים שואל את GitHub')
     expect(h).not.toContain('הגדרות ← עדכונים')
+    // the way back is the one settings page the demo has
+    expect(h).toContain('href="/settings/general"')
   })
 
   it('the version card moved to Settings → Updates: only the plain version line here', () => {

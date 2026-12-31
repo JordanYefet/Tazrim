@@ -49,24 +49,28 @@ export const GROUP_SECTIONS: Record<SettingsGroup, readonly SettingsSectionId[]>
 }
 
 export interface SettingsMode {
-  /** The public demo: nothing is saved, so no system settings */
+  /** The public demo: nothing is saved, so only how the app looks (kept in this browser) */
   readOnly: boolean
   /** The login is on (people and the vault exist only then) */
   auth: boolean
 }
 
-/** Sections that do not exist in a mode, exactly as the old Settings home hid their tiles */
+/** Sections that do not exist in a mode. The demo keeps appearance and accessibility: visitors have no other way to them */
 export function sectionVisible(id: SettingsSectionId, mode: SettingsMode): boolean {
   switch (id) {
     case 'general':
     case 'updates':
+    case 'accounts':
     case 'backup':
+    case 'projection':
+    case 'import-profiles':
     case 'topology':
     case 'network':
     case 'egress':
     case 'signin':
     case 'ask':
     case 'debug':
+    case 'danger':
       return !mode.readOnly
     case 'people':
     case 'vault':

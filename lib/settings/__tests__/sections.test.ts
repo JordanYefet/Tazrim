@@ -10,11 +10,12 @@ describe('tabs by mode', () => {
   it('no login: no people or vault, so no third tab', () => {
     expect(ids(visibleTabs({ readOnly: false, auth: false }))).toEqual(['general', 'data', 'advanced'])
   })
-  it('the read-only demo hides system sections but keeps what it always had', () => {
+  it('the read-only demo keeps only how the app looks: no accounts, data or system sections', () => {
     const demo = { readOnly: true, auth: false }
     expect(visibleSections('general', demo)).toEqual(['appearance', 'accessibility'])
-    expect(visibleSections('data', demo)).toEqual(['accounts', 'projection', 'import-profiles'])
-    expect(visibleSections('advanced', demo)).toEqual(['danger'])
+    expect(visibleSections('data', demo)).toEqual([])
+    expect(visibleSections('advanced', demo)).toEqual([])
+    expect(ids(visibleTabs(demo))).toEqual(['general'])
   })
   it('the AI assistant section follows sign-in, and the demo hides it', () => {
     expect(visibleSections('advanced', { readOnly: false, auth: false })).toContain('ask')
