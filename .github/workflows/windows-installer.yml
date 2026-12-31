@@ -52,7 +52,7 @@ jobs:
     name: Run it on Windows
     needs: zip
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 20 # a run that works takes about two; each hang costs 90 seconds
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4

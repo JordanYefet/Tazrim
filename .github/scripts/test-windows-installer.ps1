@@ -90,7 +90,7 @@ static class StandIn {
 
 # ---- A computer to install on: its own home folder, Program Files and Docker state ----
 $hebrewName = -join [char[]](0x05D3, 0x05E0, 0x05D4, 0x0020, 0x05DB, 0x05D4, 0x05DF)   # not typed here: 5.1 reads this file as ANSI
-$plainPath  = "$env:SystemRoot\System32;$env:SystemRoot;$env:SystemRoot\System32\WindowsPowerShell\v1.0"
+$plainPath  = "$env:SystemRoot;$env:SystemRoot\System32\WindowsPowerShell\v1.0"   # not System32: GitHub's machines have a docker.exe there
 $script:pcs = 0
 
 function New-Pc {
@@ -136,8 +136,8 @@ function Start-Installer($pc) {
     [IO.File]::WriteAllText("$($pc.State)\calls.txt", '')
     $watch = [Diagnostics.Stopwatch]::StartNew()
     $p = [Diagnostics.Process]::Start($info)
-    $code = 'still running after 5 minutes'
-    if ($p.WaitForExit(300000)) { $code = $p.ExitCode } else { & taskkill.exe /T /F /PID $p.Id | Out-Null; Start-Sleep 1 }
+    $code = 'still running after 90 seconds'
+    if ($p.WaitForExit(90000)) { $code = $p.ExitCode } else { & taskkill.exe /T /F /PID $p.Id | Out-Null; Start-Sleep 1 }
     $server = Join-Path $pc.State 'server.pid'
     if (Test-Path $server) { Stop-Process -Id ([int][IO.File]::ReadAllText($server)) -Force -ErrorAction SilentlyContinue; Remove-Item $server; Start-Sleep 1 }
     return @{
