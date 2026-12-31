@@ -79,6 +79,11 @@ export function setImporting<F, P>(list: BatchFile<F, P>[], id: string) {
   return update(list, id, x => ({ ...x, import: 'importing' }))
 }
 
+/** The import never started (read-only mode stopped it): the file is as it was, ready to import. */
+export function cancelImporting<F, P>(list: BatchFile<F, P>[], id: string) {
+  return update(list, id, x => ({ ...x, import: 'idle', importError: undefined }))
+}
+
 export function applyImportOutcome<F, P>(list: BatchFile<F, P>[], id: string, outcome: ImportOutcome) {
   return update(list, id, x =>
     outcome.ok

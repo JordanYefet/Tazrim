@@ -1,16 +1,17 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { createContext, useContext, useEffect, useState } from 'react'
 import { Eye } from 'lucide-react'
 import { cn } from '@/lib/utils/cn'
-import { READ_ONLY_MESSAGE, UPDATING_MESSAGE, isWriteBlocked } from '@/lib/read-only'
+import { READ_ONLY_MESSAGE, ReadOnlyError, UPDATING_MESSAGE, isBlockedInReadOnly, isWriteBlocked } from '@/lib/read-only'
 
-/** Thrown in place of a write's response, so the save stops where it is and nothing on screen changes */
-class ReadOnlyError extends Error {
-  constructor() {
-    super(READ_ONLY_MESSAGE)
-    this.name = 'ReadOnlyError'
-  }
+const ReadOnlyContext = createContext(false)
+
+/** Is this the read-only demo? For the few places that work differently there (the file pickers) */
+export const useReadOnly = () => useContext(ReadOnlyContext)
+
+export function ReadOnlyProvider({ readOnly, children }: { readOnly: boolean; children: React.ReactNode }) {
+  return <ReadOnlyContext.Provider value={readOnly}>{children}</ReadOnlyContext.Provider>
 }
 
 const NOTICE_MS = 3200
@@ -18,8 +19,9 @@ const NOTICE_MS = 3200
 /**
  * Read-only mode in the browser (lib/read-only.ts; the server refuses the
  * same requests in middleware.ts). Writes to the API are stopped before they
- * are sent: the save throws, so components never show it as done (dialogs
- * stay open with what was typed), and a short notice explains why. The root
+ * are sent: the save throws a ReadOnlyError, so components never show it as
+ * done (dialogs stay open with what was typed), and a short notice explains
+ * why. A component that shows its own error leaves this one out (isReadOnlyError). The root
  * layout always renders it, with `readOnly` saying whether the mode is on.
  *
  * It also explains a write the server paused during an update (ENG-98): the
@@ -37,7 +39,7 @@ export function ReadOnlyGuard({ readOnly = true }: { readOnly?: boolean } = {}) 
       const url = new URL(request?.url ?? String(input), window.location.href)
       const method = init?.method ?? request?.method ?? 'GET'
       const sameOrigin = url.origin === window.location.origin
-      if (readOnly && sameOrigin && isWriteBlocked(method, url.pathname)) {
+      if (readOnly && sameOrigin && isBlockedInReadOnly(method, url.pathname)) {
         setMessage(READ_ONLY_MESSAGE)
         setNotice(n => n + 1)
         return Promise.reject(new ReadOnlyError())

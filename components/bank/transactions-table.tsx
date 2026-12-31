@@ -30,6 +30,7 @@ import type { SearchResult } from '@/lib/search/query'
 import { transferLabel } from '@/lib/insights/transfer'
 import { TransferDialog, type TransferChoice, type TransferTarget } from '@/components/bank/transfer-dialog'
 import { categoryColorOf } from '@/lib/utils/category-colors'
+import { isReadOnlyError } from '@/lib/read-only'
 
 
 interface BankTx {
@@ -206,7 +207,10 @@ export function BankTransactionsTable({
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ category, categoryScope: scope }),
               })
-      } catch {}
+      } catch (e) {
+        // stopped by the demo, whose notice says so: the rows go back, with no error of their own
+        if (isReadOnlyError(e)) return
+      }
       if (!res?.ok) {
         const error = await failure(res)
         startTransition(() => setCategoryError(error))
@@ -277,7 +281,9 @@ export function BankTransactionsTable({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ transfer: choice.transfer, transferAccountId: choice.targetAccountId, transferScope: choice.scope }),
       })
-    } catch {}
+    } catch (e) {
+      if (isReadOnlyError(e)) return
+    }
     if (!res?.ok) {
       setCategoryError((res && (await res.json().catch(() => null))?.error) || 'שמירת ההעברה נכשלה')
       return

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { isReadOnly, isWriteBlocked, isWriteBlockedWhileUpdating } from '../read-only'
+import { ReadOnlyError, isBlockedInReadOnly, isReadOnly, isReadOnlyError, isWriteBlocked, isWriteBlockedWhileUpdating } from '../read-only'
 
 describe('isWriteBlocked', () => {
   it('lets reads through', () => {
@@ -32,6 +32,31 @@ describe('isWriteBlocked', () => {
 
   it('leaves non-API paths alone', () => {
     expect(isWriteBlocked('POST', '/settings')).toBe(false)
+  })
+})
+
+describe('isBlockedInReadOnly', () => {
+  it("also refuses a visitor's file, though the preview saves nothing", () => {
+    expect(isBlockedInReadOnly('POST', '/api/upload/preview')).toBe(true)
+    expect(isBlockedInReadOnly('post', '/api/upload/preview/')).toBe(true)
+  })
+
+  it('lets the sample file through, and the previews that carry no file', () => {
+    expect(isBlockedInReadOnly('GET', '/api/upload/sample')).toBe(false)
+    expect(isBlockedInReadOnly('POST', '/api/recurring/manual/preview')).toBe(false)
+  })
+
+  it('refuses every write', () => {
+    expect(isBlockedInReadOnly('POST', '/api/upload')).toBe(true)
+    expect(isBlockedInReadOnly('PATCH', '/api/bank/transactions/abc')).toBe(true)
+    expect(isBlockedInReadOnly('GET', '/api/accounts')).toBe(false)
+  })
+})
+
+describe('isReadOnlyError', () => {
+  it('tells a save the demo stopped from a real failure', () => {
+    expect(isReadOnlyError(new ReadOnlyError())).toBe(true)
+    expect(isReadOnlyError(new TypeError('Failed to fetch'))).toBe(false)
   })
 })
 

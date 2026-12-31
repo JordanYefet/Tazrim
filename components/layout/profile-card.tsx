@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
-import { AlertCircle, ChevronLeft, Check, EyeOff, LogOut, MessageSquare, RefreshCw, RotateCw, Settings, Settings2, Tag, Upload, User } from 'lucide-react'
+import { AlertCircle, ChevronLeft, Check, EyeOff, LogOut, MessageSquare, RefreshCw, RotateCw, Settings, Settings2, SunMoon, Tag, Upload, User } from 'lucide-react'
 import { cn } from '@/lib/utils/cn'
 import { settingsAccountsHref } from '@/lib/accounts/routes'
 import { avatarMark, profileRows, type AvatarMark } from '@/lib/nav/profile-card'
@@ -84,7 +84,7 @@ const GO: Record<Tone, string> = {
  * plain person with the login off. It wears the sync's state (a ring turning while it runs, a
  * badge for a code, done or failed) and opens a small card: sync, uploads, categories (phones),
  * managing the accounts, settings, people and devices, signing out. The sync row opens the sync panel (SyncDialog), which holds the work.
- * In the read-only demo it is the way to Settings, with nothing about the sync.
+ * In the read-only demo: uploads, categories (phones) and how the app looks, nothing about the sync, accounts or settings.
  */
 export function ProfileButton({ readOnly = false }: { readOnly?: boolean }) {
   const me = useMe()
@@ -298,6 +298,14 @@ export function ProfileButton({ readOnly = false }: { readOnly?: boolean }) {
                 <Link href="/settings/general">
                   <Settings className="h-4 w-4 text-muted-foreground" aria-hidden />
                   הגדרות
+                </Link>
+              </DropdownMenu.Item>
+            )}
+            {has('display') && (
+              <DropdownMenu.Item asChild className={MENU_ITEM}>
+                <Link href="/settings/general">
+                  <SunMoon className="h-4 w-4 text-muted-foreground" aria-hidden />
+                  תצוגה ונגישות
                 </Link>
               </DropdownMenu.Item>
             )}

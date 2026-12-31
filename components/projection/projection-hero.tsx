@@ -9,6 +9,7 @@ import type { ProjectedMonth } from '@/lib/insights/projection'
 import { cn } from '@/lib/utils/cn'
 import { useSelectedMonth } from './selected-month'
 import { MoneyText } from '@/components/ui/money-text'
+import { useReadOnly } from '@/components/layout/read-only-guard'
 
 /** One fact row: the label (and any note or link) at the start, the number alone at the end, so the numbers line up */
 function Fact({ label, children }: { label: React.ReactNode; children: React.ReactNode }) {
@@ -43,6 +44,8 @@ export function ProjectionHero({ months, start, end, tight, cushion }: {
   cushion: number
 }) {
   const { month } = useSelectedMonth()
+  // the demo has no Settings page to change the cushion in
+  const demo = useReadOnly()
   const picked = month ? months.find(m => m.month === month) : undefined
   const shown = picked ?? end
   const line = picked ? (picked.tight ? `צפוי להיות דחוק — עד ${formatCurrencyWhole(picked.low)}` : null) : tightLine(tight)
@@ -82,14 +85,18 @@ export function ProjectionHero({ months, start, end, tight, cushion }: {
         )}
         <Fact
           label={
-            <Link
-              href="/settings/data#projection"
-              className="inline-flex items-center gap-1.5 rounded hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              title="שינוי הכרית בהגדרות"
-            >
-              כרית ביטחון
-              <Pencil className="h-3.5 w-3.5" aria-hidden />
-            </Link>
+            demo ? (
+              'כרית ביטחון'
+            ) : (
+              <Link
+                href="/settings/data#projection"
+                className="inline-flex items-center gap-1.5 rounded hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                title="שינוי הכרית בהגדרות"
+              >
+                כרית ביטחון
+                <Pencil className="h-3.5 w-3.5" aria-hidden />
+              </Link>
+            )
           }
         >
           <RollingNumber value={cushion} />

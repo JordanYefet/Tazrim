@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils/cn'
 import { settingsAccountsHref } from '@/lib/accounts/routes'
 import { providerLabel } from '@/lib/accounts/brands'
 import { AccountMini } from '@/components/accounts/account-element'
+import { useReadOnly } from '@/components/layout/read-only-guard'
 import { formatMonthRanges, noBreakAtDash } from '@/lib/insights/missing-statements'
 
 export interface UploadAccount {
@@ -46,6 +47,8 @@ export function AccountPicker({
   value: string | null
   onChange: (id: string) => void
 }) {
+  // the demo has no account management to link to
+  const demo = useReadOnly()
   const groups = KIND_GROUPS.map(g => ({ ...g, accounts: accounts.filter(a => a.kind === g.kind) })).filter(
     g => g.accounts.length
   )
@@ -115,21 +118,23 @@ export function AccountPicker({
           </div>
         </div>
       ))}
-      <div className="flex flex-wrap items-center gap-2">
-        {NEW_ACCOUNT_LINKS.map(link => (
-          <Link
-            key={link.kind}
-            href={settingsAccountsHref({ new: link.kind })}
-            className="flex items-center gap-2 text-sm text-muted-foreground rounded-lg border border-dashed px-3 py-2 transition-colors hover:bg-muted/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <Plus className="h-4 w-4" aria-hidden />
-            {link.label}
+      {!demo && (
+        <div className="flex flex-wrap items-center gap-2">
+          {NEW_ACCOUNT_LINKS.map(link => (
+            <Link
+              key={link.kind}
+              href={settingsAccountsHref({ new: link.kind })}
+              className="flex items-center gap-2 text-sm text-muted-foreground rounded-lg border border-dashed px-3 py-2 transition-colors hover:bg-muted/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Plus className="h-4 w-4" aria-hidden />
+              {link.label}
+            </Link>
+          ))}
+          <Link href={settingsAccountsHref({})} className="text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
+            ניהול חשבונות
           </Link>
-        ))}
-        <Link href={settingsAccountsHref({})} className="text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
-          ניהול חשבונות
-        </Link>
-      </div>
+        </div>
+      )}
     </div>
   )
 }

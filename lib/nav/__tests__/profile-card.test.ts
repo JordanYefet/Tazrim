@@ -28,7 +28,8 @@ describe('profileRows', () => {
     expect(profileRows({ signedIn: false, phone: true })).toEqual(['sync', 'upload', 'categories', 'accounts', 'settings'])
   })
 
-  it('keeps the way to Settings in the read-only demo, without the sync', () => {
-    expect(profileRows({ signedIn: false, readOnly: true })).toEqual(['upload', 'accounts', 'settings'])
+  it('has no sync, accounts or settings in the read-only demo, only the look and accessibility', () => {
+    expect(profileRows({ signedIn: false, readOnly: true })).toEqual(['upload', 'display'])
+    expect(profileRows({ signedIn: false, readOnly: true, phone: true })).toEqual(['upload', 'categories', 'display'])
   })
 })
