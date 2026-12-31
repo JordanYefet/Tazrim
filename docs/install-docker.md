@@ -46,3 +46,4 @@ Docker Desktop הוא התוכנה שמריצה את האפליקציה. מתק�
 
 - **Mac:** אם מופיעה הודעה שאי אפשר לפתוח את הקובץ, קליק ימני (או Control+לחיצה) על `Install Tazrim.command` ← **Open** ← **Open** שוב. אם אין כפתור כזה: **System Settings ← Privacy & Security**, גוללים למטה ולוחצים **Open Anyway** ליד שם הקובץ.
 - **Windows:** אם מופיע חלון כחול של SmartScreen ("Windows protected your PC"), לוחצים **More info** ואז **Run anyway**.
+- **Windows 11 עם Smart App Control:** אם ההודעה היא של **Smart App Control** ואין בה כפתור להמשיך, קליק ימני על ה-zip שהורדתם ← **Properties** ← מסמנים **Unblock** ← **OK**, מחלצים אותו שוב ומפעילים את הקובץ מהתיקייה החדשה.

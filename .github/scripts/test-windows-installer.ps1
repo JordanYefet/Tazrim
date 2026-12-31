@@ -129,7 +129,8 @@ function Start-Installer($pc) {
     $info.UseShellExecute = $false
     $vars = @{
         HOMEDRIVE = $pc.Home.Substring(0, 2); HOMEPATH = $pc.Home.Substring(2); USERPROFILE = $pc.Home
-        LOCALAPPDATA = $pc.Local; ProgramFiles = $pc.ProgramFiles; Path = $pc.Path
+        LOCALAPPDATA = $pc.Local; Path = $pc.Path
+        ProgramFiles = $pc.ProgramFiles; ProgramW6432 = $pc.ProgramFiles   # Windows fills the first from the second in every new program
         STANDIN_STATE = $pc.State; STANDIN_FAIL = $pc.Fail; TAZRIM_NO_OPEN = '1'
     }
     foreach ($k in $vars.Keys) { $info.EnvironmentVariables[$k] = $vars[$k] }
