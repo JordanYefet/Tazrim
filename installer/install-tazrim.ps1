@@ -82,7 +82,8 @@ function Wait-Healthy([string]$p) {
 
 function Compose-Up([string]$dir) {
     Push-Location $dir
-    try { & docker compose up -d; return ($LASTEXITCODE -eq 0) } finally { Pop-Location }
+    # Out-Host: whatever docker prints would otherwise become part of the returned value, and a failure would read as a success
+    try { & docker compose up -d | Out-Host; return ($LASTEXITCODE -eq 0) } finally { Pop-Location }
 }
 
 try {
@@ -92,20 +93,22 @@ try {
 
     # ---- 1. Docker ----
     $dockerExe = Get-Command docker -ErrorAction SilentlyContinue
-    $dockerApp = Join-Path $env:ProgramFiles 'Docker\Docker\Docker Desktop.exe'
-    if (-not $dockerExe -and -not (Test-Path $dockerApp)) {
+    # Docker Desktop installs for this user only (its default) or for all users
+    $dockerDir = @((Join-Path $env:LOCALAPPDATA 'Programs\DockerDesktop'), (Join-Path $env:ProgramFiles 'Docker\Docker')) |
+        Where-Object { Test-Path (Join-Path $_ 'Docker Desktop.exe') } | Select-Object -First 1
+    if (-not $dockerExe -and -not $dockerDir) {
         Write-Host 'Docker Desktop is not installed. Opening its download page.'
         Open-Url $DockerUrl
         Fail 'Install Docker Desktop (free, no account needed), open it, then double-click this installer again.'
     }
     if (-not $dockerExe) {
         # Installed, but not on PATH yet (before the first restart)
-        $env:Path += ';' + (Join-Path $env:ProgramFiles 'Docker\Docker\resources\bin')
+        $env:Path += ';' + (Join-Path $dockerDir 'resources\bin')
     }
 
     if (-not (Docker-Ready)) {
         Write-Host 'Docker is not running. Starting it...'
-        if (Test-Path $dockerApp) { Start-Process $dockerApp }
+        if ($dockerDir) { Start-Process (Join-Path $dockerDir 'Docker Desktop.exe') }
         $ready = $false
         for ($i = 0; $i -lt 90; $i++) {
             if (Docker-Ready) { $ready = $true; break }

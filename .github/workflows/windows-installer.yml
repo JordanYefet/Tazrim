@@ -1,0 +1,65 @@
+# The Windows installer, run on a real Windows the way someone runs it: the zip is built as the
+# release builds it, extracted, and "Install Tazrim.bat" is started. Docker itself is a stand-in
+# (GitHub's Windows machines cannot run Tazrim's Linux image), so this checks the installer's own
+# steps and messages, not Docker Desktop and not the app. What it covers is listed at the top of
+# .github/scripts/test-windows-installer.ps1.
+# Only when something it depends on changes.
+name: Windows installer
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'installer/*.bat'
+      - 'installer/*.ps1'
+      - '.gitattributes'
+      - '.github/scripts/build-installers.sh'
+      - '.github/scripts/test-windows-installer.ps1'
+      - '.github/workflows/windows-installer.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-installer-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  zip:
+    name: Build the zip
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0 # the release tags
+      # With the newest release's version, so the installer's own download from GitHub is real
+      - run: |
+          version=$(bash .github/scripts/latest-release.sh)
+          bash .github/scripts/build-installers.sh "$version"
+          mkdir out
+          mv dist/Install-Tazrim-Windows.zip out/
+          git show "v$version:docker-compose.yml" > out/expected-docker-compose.yml
+          printf '%s' "$version" > out/version.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-installer
+          path: out/
+          retention-days: 3
+
+  windows:
+    name: Run it on Windows
+    needs: zip
+    runs-on: windows-latest
+    timeout-minutes: 20 # a run that works takes about two; each hang costs 90 seconds
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-installer
+          path: artifact
+      # Windows PowerShell 5.1, the one that comes with Windows and that the .bat starts
+      - name: Run the installer
+        shell: powershell
+        run: .\.github\scripts\test-windows-installer.ps1 -Artifact artifact

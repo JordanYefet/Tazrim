@@ -280,20 +280,11 @@ jobs:
         with:
           ref: v${{ needs.validate.outputs.version }}
 
-      # The installers with this release's version in them. The zips keep the Mac file
-      # executable (a loose download loses that, and Finder then refuses to open it).
+      # The installers with this release's version in them, and their zips, in dist/
       - name: Installers
         env:
           VERSION: ${{ needs.validate.outputs.version }}
-        run: |
-          mkdir -p dist
-          sed "s/@@TAZRIM_VERSION@@/$VERSION/" "installer/Install Tazrim.command" > "dist/Install Tazrim.command"
-          chmod +x "dist/Install Tazrim.command"
-          sed "s/@@TAZRIM_VERSION@@/$VERSION/" installer/install-tazrim.ps1 > dist/install-tazrim.ps1
-          cp "installer/Install Tazrim.bat" dist/
-          grep -q "@@TAZRIM_VERSION@@" dist/* && { echo "::error::an installer still has the version placeholder"; exit 1; }
-          (cd dist && zip -X "Install-Tazrim-Mac.zip" "Install Tazrim.command" \
-            && zip -X "Install-Tazrim-Windows.zip" "Install Tazrim.bat" install-tazrim.ps1)
+        run: bash .github/scripts/build-installers.sh "$VERSION"
 
       - name: Release
         env:
